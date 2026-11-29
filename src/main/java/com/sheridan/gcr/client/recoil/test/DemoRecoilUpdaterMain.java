@@ -1,21 +1,24 @@
 package com.sheridan.gcr.client.recoil.test;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.recoil.RecoilController;
 import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.RecoilImpulse;
 import com.sheridan.gcr.client.recoil.VisualRecoilMix;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Vector3f;
 
 import java.util.Locale;
 
 /**
  * {@link DemoRecoilUpdater} 的手动测试 / 演示。
  *
- * <p>验证三件事：</p>
+ * <p>验证这些行为：</p>
  * <ol>
  *   <li>给 {@code setRecoilData(...)} 传一份极端离谱的旧 RecoilData，运动完全不变；</li>
  *   <li>换一份 {@link NoiseRecoilData}（只改 global 范围），运动确实改变；</li>
+ *   <li>主上抬随非线性进度增长，满热当发精确触顶，并在热度下降前开始回落；</li>
  *   <li>12 发连射后停火，activity 和输出都能回到 0。</li>
  * </ol>
  */
@@ -24,7 +27,7 @@ public final class DemoRecoilUpdaterMain {
     private static final float DT = 0.01f;
     private static final int SHOTS = 12;
     private static final float SHOT_INTERVAL = 0.1f;
-    private static final float RECOVERY = 1.0f;
+    private static final float RECOVERY = 1.5f;
 
     private DemoRecoilUpdaterMain() {
     }
@@ -34,20 +37,24 @@ public final class DemoRecoilUpdaterMain {
 
         DemoRecoilUpdater plain = new DemoRecoilUpdater();
         DemoRecoilUpdater withLegacy = new DemoRecoilUpdater();
+        VisualRecoilMix defaultMix = withLegacy.getVisualRecoilMix();
         RecoilData extremeLegacy = extremeLegacyData();
         withLegacy.setRecoilData(extremeLegacy);
+        check(withLegacy.getVisualRecoilMix() == defaultMix, "legacy data must not replace the visual mix");
 
         float legacyDiff = runPair(plain, withLegacy);
         System.out.printf("legacy RecoilData ignored: max diff = %.7f%n", legacyDiff);
         check(legacyDiff < 1.0e-6f, "legacy RecoilData must not affect motion");
-        check(withLegacy.getRecoilData() == extremeLegacy,
-                "legacy reference should be kept for getRecoilData()");
+        check(withLegacy.getRecoilData() == null, "demo must not retain legacy RecoilData");
+        withLegacy.setVisualRecoilMix(null);
+        check(withLegacy.getVisualRecoilMix() == null, "the visual mix can be disabled independently");
 
         NoiseRecoilData wide = new NoiseRecoilData(
                 new NoiseRecoilData.Layer(3.0f, 2.5f, 0.6f, 0.55f, 9f, 0.9f),
                 NoiseRecoilData.defaults().local(),
+                NoiseRecoilData.MainPitch.defaults(),
                 0.12f, 0.35f,
-                VisualShakeProfile.defaults(),
+                NoiseRecoilData.defaultVisualRecoilMix(),
                 RecoilHeatProfile.defaults());
         DemoRecoilUpdater custom = new DemoRecoilUpdater(wide);
         DemoRecoilUpdater baseline = new DemoRecoilUpdater();
@@ -56,9 +63,73 @@ public final class DemoRecoilUpdaterMain {
         check(dataDiff > 0.1f, "NoiseRecoilData should actually drive the motion");
 
         checkNoiseAlpha();
+        checkMainPitch();
 
         System.out.println();
         runAndPrint(new DemoRecoilUpdater());
+    }
+
+    private static void checkMainPitch() {
+        var data = DemoRecoilUpdater.defaults();
+        var updater = new DemoRecoilUpdater(data);
+        updater.setRecoilRanges(0f, 0f, 0f, 0f);
+        updater.setVisualRecoilMix(null);
+        float maxPitch = data.mainPitch().maxPitch();
+        int shotsToStable = (int) data.recoilHeat().shotsToStable();
+
+        check(updater.getMainPitch() == 0f, "main pitch should start at zero");
+        updater.onShoot();
+        float shotHeat = updater.getRecoilHeat();
+        float singleShotPeak = 0f;
+        for (int step = 0; step < 14; step++) {
+            updater.update(DT);
+            singleShotPeak = Math.max(singleShotPeak, updater.getMainPitch());
+        }
+        check(updater.getRecoilHeat() == shotHeat && updater.getMainPitch() < singleShotPeak,
+                "main pitch should fall after its peak while partial heat is held");
+        check(singleShotPeak > maxPitch * shotHeat && singleShotPeak < maxPitch,
+                "main pitch should follow the non-linear curve");
+
+        updater.onShoot();
+        for (int shot = 2; shot < shotsToStable; shot++) {
+            for (int step = 0; step < 10; step++) {
+                updater.update(DT);
+            }
+            updater.onShoot();
+        }
+        check(updater.getRecoilHeat() == 1f && updater.getMainPitch() == maxPitch,
+                "main pitch must reach the limit on the shot that fills recoil heat");
+        check(updater.getGunKickPitch() == -maxPitch, "main pitch should kick upward");
+        PoseStack pose = new PoseStack();
+        updater.applyTransformPost(pose, false, 0f, null);
+        Vector3f muzzleDirection = pose.last().pose().transformDirection(new Vector3f(0f, 0f, -1f));
+        double lift = Math.toDegrees(Math.atan2(muzzleDirection.y, -muzzleDirection.z));
+        check(Math.abs(lift - maxPitch) < 1e-5,
+                "the first full-heat render must lift the muzzle by the maximum main pitch");
+        updater.update(DT);
+        check(updater.getRecoilHeat() == 1f && updater.getMainPitch() < maxPitch,
+                "main pitch should start falling on the first update while heat is still full");
+        float lowestFullHeatPitch = updater.getMainPitch();
+        for (int shot = 0; shot < 8; shot++) {
+            for (int step = shot == 0 ? 1 : 0; step < 10; step++) {
+                updater.update(DT);
+                lowestFullHeatPitch = Math.min(lowestFullHeatPitch, updater.getMainPitch());
+            }
+            float pitchBeforeShot = updater.getMainPitch();
+            updater.onShoot();
+            check(updater.getRecoilHeat() == 1f && updater.getMainPitch() == pitchBeforeShot,
+                    "holding full heat should preserve pitch across consecutive shots");
+        }
+        float fullHeatDrop = maxPitch - lowestFullHeatPitch;
+        check(fullHeatDrop < 1f, "600 RPM full-heat pitch should stay within one degree of the limit");
+        for (int step = 0; step < 150; step++) {
+            updater.update(DT);
+            float mainPitch = updater.getMainPitch();
+            check(mainPitch >= 0f && mainPitch <= maxPitch, "main pitch should stay within its bounds");
+        }
+        check(updater.getRecoilHeat() == 0f && updater.getMainPitch() < 1e-3f,
+                "main pitch should return to zero after cooling");
+        System.out.printf("main pitch: full-heat drop %.3f deg at 600 RPM, recovery checks ok%n", fullHeatDrop);
     }
 
     /**

@@ -14,9 +14,8 @@ import java.util.Locale;
  * 靠 {@code addVelocity} 打冲量起振；这里把静止位置显式成 {@link #setTarget(float)}，
  * 于是可以直接写“这一发要抬到 3 度”，弹簧负责把枪 / 视角带过去。</p>
  *
- * <p>{@link #update(float)} 用解析解推进（target 在单帧内视为常量），结果与帧率无关；
- * {@link #updateEuler(float)} 和 {@link #updateImplicit(float)} 保留旧的积分方式，
- * 只用于和现有手感做 A/B，不建议在新逻辑里使用。</p>
+ * <p>{@link #update(float)} 用解析解推进（target 在单帧内视为常量）。
+ * {@link #updateImplicit(float)} 提供主上抬所用的半隐式积分，{@link #updateEuler(float)} 用于对照。</p>
  *
  * <p>单位：{@code position / target} 可以是角度、模型单位或像素；
  * {@code stiffness} 的单位是 1/s²，{@code damping} 的单位是 1/s。
@@ -194,7 +193,6 @@ public final class Spring1D {
 
     /**
      * 半隐式欧拉（阻尼项隐式），和旧 {@code RecoilSpring1D.updateImplicit} 同构。
-     * 只用于对比手感。
      */
     public void updateImplicit(float dt) {
         if (!(dt > 0f) || !Float.isFinite(dt)) {

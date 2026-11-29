@@ -34,8 +34,8 @@ public final class NoiseRotationSpring {
     private final Spring1D yawSpring;
     private final SmoothNoise1D pitchNoise;
     private final SmoothNoise1D yawNoise;
-    private final float pitchRange;
-    private final float yawRange;
+    private float pitchRange;
+    private float yawRange;
     private final float noiseHz;
     private final float noiseAlpha;
     private final float pitchReference;
@@ -186,7 +186,19 @@ public final class NoiseRotationSpring {
         this.scale = Math.max(0f, scale);
     }
 
-    /** 清空相位、噪声平滑状态和弹簧；scale 保持不变。 */
+    /**
+     * 设置当前输出的半幅上界（度），由武器线程调用。
+     * 两轴校验成功后一起生效，允许为 0；保留噪声相位、弹簧状态和标定结果。
+     * 范围直接缩放输出，需要平滑过渡时由 updater 在调用前计算。
+     */
+    public void setRanges(float pitchRange, float yawRange) {
+        validateRange("pitchRange", pitchRange);
+        validateRange("yawRange", yawRange);
+        this.pitchRange = pitchRange;
+        this.yawRange = yawRange;
+    }
+
+    /** 清空相位、噪声平滑状态和弹簧；当前范围和 scale 保持不变。 */
     public void reset() {
         clearSpringState();
     }

@@ -6,12 +6,12 @@ import com.sheridan.gcr.Utils;
 import com.sheridan.gcr.client.model.Bone;
 import com.sheridan.gcr.client.model.modular.IGunModel;
 import com.sheridan.gcr.client.recoil.IRecoilUpdater;
-import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.VisualRecoilMix;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
 
@@ -22,22 +22,15 @@ import java.util.SplittableRandom;
  * Demo 级 RecoilUpdater：由 {@link NoiseRecoilData} 的随机参数驱动两层噪声弹簧。
  *
  * <p>核心随机层委托给 {@link NoiseRecoilHandler}，这个类只做 {@link IRecoilUpdater}
- * 的接口适配和绝对时间记录。开发环境里可以临时把 {@code RecoilHandler} 里的
- * {@code new RecoilUpdater()} 换成 {@code new DemoRecoilUpdater()} 做手感对比。
- * {@link #setRecoilData(RecoilData)} 不读取 impulse / controller；只有
- * {@link VisualRecoilMix} 会被 {@link #applyTransformPost} 使用（开火后附加的位移抖动、
- * 旋转抖动和后移 Z）。</p>
+ * 的接口适配、时间记录和视觉合成。每把枪独立提供 {@link VisualRecoilMix}，开火后按其参数
+ * 叠加枪模的位移抖动、旋转抖动和 Z 轴后移。</p>
  *
- * <p>物理层只做随机旋转：没有确定性抬枪、物理后移和 roll。两层的旋转都会加到
- * {@link #applyTransformPost} 的 poseStack 上：global 层绕 {@link IGunModel#getHandRotPivot()}
+ * <p>主上抬由逐发冲量驱动的一维弹簧产生，和 local 层一起绕模型原点旋转。
+ * global 层绕 {@link IGunModel#getHandRotPivot()}
  * 转，表现为整把枪被手腕带着慢慢摆；local 层绕模型原点转，表现为枪口附近的高频抖动。
- * 旧 {@link VisualRecoilMix} 只在渲染层额外叠加位移抖动、旋转抖动和后移 Z。
  * 渲染用的角度是物理线程每帧发布的姿态快照插值出来的，不在渲染线程直接读弹簧。</p>
  *
- * <p>注意：同一份噪声目前既通过 {@link #getCameraSpeed()} 驱动相机转角，又通过
- * {@link #applyTransformPost} 加到枪模上。相机 / 枪模最终怎么分账（是否只给枪模、是否按
- * ADS 缩放、global 是否只给相机）还没定，接正式版本时要统一。符号约定沿用旧
- * {@code RecoilUpdater}（pose 的 pitch 取负、yaw 取正）；pose 的 yaw 和玩家 yaw 的正方向
+ * <p>符号约定沿用旧 {@code RecoilUpdater}（pose 的 pitch 取负、yaw 取正）；pose 的 yaw 和玩家 yaw 的正方向
  * 相反，所以 {@link #getGunKickYaw()} 对外要取反，子弹方向才和枪口一致。</p>
  *
  * <p>不是线程安全的；和旧 updater 一样，{@link #update} / {@link #onShoot} 应在
@@ -50,17 +43,19 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     private static final double PHYSICS_TICK_NANOS = 10_000_000.0;
     /** 小于这个角度（度）就当没有扰动，避免空跑矩阵运算。 */
     private static final float POSE_EPSILON_DEG = 1.0e-4f;
+    private static final float FULL_HEAT_PITCH_RELEASE_SECONDS = 0.25f;
+    private static final float PHI_SHAKE_ROT = (float) -Math.PI * 0.48f;
+    private static final float PHI_VISUAL_BACK_Z = (float) -Math.PI * 0.5f;
 
     private final NoiseRecoilData data;
     private final NoiseRecoilHandler handler;
+    private final Spring1D mainPitch;
+    /** 当前枪独立的视觉振荡参数，由枪切换入口直接发布。 */
+    private volatile VisualRecoilMix visualRecoilMix;
+    /** 外部线程一次发布四轴范围，武器线程每次 update 只读取同一份不可变数据。 */
+    private volatile RecoilRanges requestedRanges;
     private final Vector2f cameraSpeed = new Vector2f();
     private final SplittableRandom random = new SplittableRandom();
-
-    /**
-     * 旧 RecoilData：impulse / controller 不参与运动，但 VisualRecoilMix 会在渲染层使用。
-     * 主线程换枪时写、渲染线程读，所以是 volatile（mix 本身是不可变 record）。
-     */
-    private volatile RecoilData legacyData;
 
     /** 每一发开火重新随机，供 VisualRecoilMix 的位移/旋转抖动选相位。 */
     private float randomSeed;
@@ -77,10 +72,12 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     private double time;
     private double lastShootTime;
+    private long lastShootNanos;
     private boolean hasShot;
 
-    /** 持续射击热度（0~1）：每一发累加，停火超过武器间隔 + delay 后回落。 */
-    private float recoilHeat;
+    /** 用等效发数累积热度，让达到设定发数时能准确封顶。 */
+    private double recoilHeatShots;
+    private boolean lastShotAtFullHeat;
 
     public DemoRecoilUpdater() {
         this(defaults());
@@ -90,25 +87,20 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         return new NoiseRecoilData(
                 new NoiseRecoilData.Layer(4, 4, 1.8f, 0.7f, 11f, 1),
                 new NoiseRecoilData.Layer(1.2f, 1.2f, 13f, 0.8f, 75f, 0.7f),
+                defaultMainPitch(),
                 0.12f, 0.35f,
-                defaultVisualShake(),
+                NoiseRecoilData.defaultVisualRecoilMix(),
                 defaultRecoilHeat());
     }
 
 
-    public static RecoilHeatProfile defaultRecoilHeat() {
-        return new RecoilHeatProfile(13f, 1f, 0.05f, 0.05f, 1.5f, 25f, 0.06f);
+    public static NoiseRecoilData.MainPitch defaultMainPitch() {
+        return new NoiseRecoilData.MainPitch(7f, 10f, 0.8f);
     }
 
-    public static VisualShakeProfile defaultVisualShake() {
-        return new VisualShakeProfile(
-                30f,
-                0.26f, 0.28f,
-                (float) (-Math.PI * 0.5f),
-                (float) (-Math.PI * 0.5f),
-                0.1f, 0.1f, 0.1f,
-                0.45f, 0.1f, 0.67f,
-                3f, 1.0e-4f);
+
+    public static RecoilHeatProfile defaultRecoilHeat() {
+        return new RecoilHeatProfile(13f, 0.06f, 0.05f);
     }
 
     public DemoRecoilUpdater(NoiseRecoilData data) {
@@ -118,6 +110,59 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
         this.data = data;
         this.handler = NoiseRecoilHandler.fromData(data);
+        this.mainPitch = Spring1D.ofResponse(data.mainPitch().omega(), data.mainPitch().zeta());
+        this.visualRecoilMix = data.visualRecoilMix();
+        this.requestedRanges = new RecoilRanges(
+                data.global().pitchRange(), data.global().yawRange(),
+                data.local().pitchRange(), data.local().yawRange());
+    }
+
+    /**
+     * 外部调控入口，单位为度，四个值均为单轴半幅上界。
+     * 可以从主线程调用，在下一次有效 update 中应用。
+     * 例如把 global 的范围从 4 改为 2，会把该层对应轴的输出减半。
+     */
+    public void setRecoilRanges(float globalPitch, float globalYaw, float localPitch, float localYaw) {
+        requestedRanges = new RecoilRanges(globalPitch, globalYaw, localPitch, localYaw);
+    }
+
+    /** 两层当前请求的输出范围，允许 0，拒绝负数和非有限值。 */
+    public record RecoilRanges(float globalPitch, float globalYaw, float localPitch, float localYaw) {
+        public RecoilRanges {
+            requireRange(globalPitch);
+            requireRange(globalYaw);
+            requireRange(localPitch);
+            requireRange(localYaw);
+        }
+
+        @Override
+        public String toString() {
+            return "RecoilRanges{" +
+                    "globalPitch=" + globalPitch +
+                    ", globalYaw=" + globalYaw +
+                    ", localPitch=" + localPitch +
+                    ", localYaw=" + localYaw +
+                    '}';
+        }
+
+        private static void requireRange(float range) {
+            if (!(range >= 0f) || !Float.isFinite(range)) {
+                throw new IllegalArgumentException("recoil range must be finite and >= 0: " + range);
+            }
+        }
+    }
+
+    /**
+     * 自定义范围算法入口，在武器线程每次推进弹簧前调用。
+     *
+     * <p>requested 为外部请求范围，data.global()/local() 中保留定义时的基础范围。
+     * 可在这里通过 Client.WEAPON_STATUS 读取武器属性，计算倍率后返回新的 RecoilRanges。
+     * 每次从 requested 或基础范围重新计算，避免在上一帧结果上反复乘倍率。
+     * dt 单位为秒，可用于自定义平滑过渡；直接改变返回值会立即缩放逻辑角度。</p>
+     */
+    private RecoilRanges calculateRecoilRanges(RecoilRanges requested, float dt) {
+
+        return requested;
     }
 
     @Override
@@ -128,14 +173,28 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         }
 
         time += dt;
+        RecoilRanges ranges = calculateRecoilRanges(requestedRanges, dt);
+        handler.getGlobalSpring().setRanges(ranges.globalPitch(), ranges.globalYaw());
+        handler.getLocalSpring().setRanges(ranges.localPitch(), ranges.localYaw());
         handler.update(dt);
         updateRecoilHeat(Client.WEAPON_STATUS.getFireInterval());
+        if (lastShotAtFullHeat) {
+            float release = (float) ((time - lastShootTime) / FULL_HEAT_PITCH_RELEASE_SECONDS);
+            float target = data.mainPitch().maxPitch() * Math.max(0f, 1f - release * release);
+            mainPitch.setTarget(target);
+        }
+        mainPitch.updateImplicit(dt);
+        float pitch = mainPitch.getPosition();
+        float boundedPitch = Math.clamp(pitch, 0f, data.mainPitch().maxPitch());
+        if (pitch != boundedPitch) {
+            mainPitch.reset(boundedPitch, mainPitch.getTarget());
+        }
 
         // 兼容旧 RecoilCameraHandler：它把 getCameraSpeed() 当“每次 update 的增量”累加，
         // 所以这里返回 velocity * dt，而不是 velocity 本身。
         cameraSpeed.set(handler.getPitchVelocity() * dt, handler.getYawVelocity() * dt);
 
-        publishSnapshot();
+        publishSnapshot(false);
     }
 
     /**
@@ -150,8 +209,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         RecoilHeatProfile profile = data.recoilHeat();
         float sinceShot = hasShot ? (float) (time - lastShootTime) : Float.POSITIVE_INFINITY;
         if (sinceShot > fireIntervalSeconds + profile.recoveryDelay()) {
-            recoilHeat = Math.max(0f, recoilHeat - profile.recoveryRate());
+            recoilHeatShots = Math.max(0.0, recoilHeatShots - (double) profile.recoveryRate() * profile.shotsToStable());
         }
+    }
+
+    /** 将原始线性热度映射为主上抬进度。默认二次缓出，前几发抬升较快。 */
+    private float mainPitchProgress(float heat) {
+        return heat * (2f - heat);
     }
 
     /**
@@ -160,24 +224,27 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * <p>除了渲染插值要用的角度，还带上 target、角速度和 activity，让调试面板可以在渲染线程上
      * 安全地显示“逻辑数值”，不用跨线程直接读 handler。</p>
      */
-    private void publishSnapshot() {
-        // 没开过火时给一个无穷大的 sinceShot，渲染层就不会误用 t=0 的振荡值。
-        float sinceShot = hasShot ? (float) (time - lastShootTime) : Float.POSITIVE_INFINITY;
+    private void publishSnapshot(boolean snapMainPitch) {
         synchronized (stateLock) {
             prevSnapshot.copyFrom(currSnapshot);
             currSnapshot.globalPitch = handler.getGlobalPitch();
             currSnapshot.globalYaw = handler.getGlobalYaw();
             currSnapshot.localPitch = handler.getLocalPitch();
             currSnapshot.localYaw = handler.getLocalYaw();
+            currSnapshot.mainPitch = getMainPitch();
+            if (snapMainPitch) {
+                prevSnapshot.mainPitch = currSnapshot.mainPitch;
+            }
             currSnapshot.globalPitchTarget = handler.getGlobalSpring().getPitchTarget();
             currSnapshot.globalYawTarget = handler.getGlobalSpring().getYawTarget();
             currSnapshot.localPitchTarget = handler.getLocalSpring().getPitchTarget();
             currSnapshot.localYawTarget = handler.getLocalSpring().getYawTarget();
-            currSnapshot.pitchVelocity = handler.getPitchVelocity();
+            currSnapshot.pitchVelocity = getPitchVelocity();
             currSnapshot.yawVelocity = handler.getYawVelocity();
             currSnapshot.activity = handler.getActivity();
-            currSnapshot.recoilHeat = recoilHeat;
-            currSnapshot.sinceShot = sinceShot;
+            currSnapshot.recoilHeat = getRecoilHeat();
+            currSnapshot.hasShot = hasShot;
+            currSnapshot.lastShootNanos = lastShootNanos;
             currSnapshot.randomSeed = randomSeed;
             currSnapshot.randomSeed2 = randomSeed2;
             lastPhysicsUpdateNanos = System.nanoTime();
@@ -193,14 +260,28 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     public void onShoot() {
         handler.onShoot();
         lastShootTime = time;
+        lastShootNanos = System.nanoTime();
         hasShot = true;
-        // 旧 applyCamImpulse 里的热度累加：每发 +1/shotsToStable，封顶 1。
-        recoilHeat = Math.min(1f, recoilHeat + 1f / data.recoilHeat().shotsToStable());
+        boolean continuingFullHeat = lastShotAtFullHeat && recoilHeatShots > 0.0;
+        recoilHeatShots = Math.min(data.recoilHeat().shotsToStable(), recoilHeatShots + 1.0);
+        float heat = getRecoilHeat();
+        NoiseRecoilData.MainPitch pitchConfig = data.mainPitch();
+        lastShotAtFullHeat = heat >= 1f;
+        boolean reachedFullHeat = lastShotAtFullHeat && !continuingFullHeat;
+        if (reachedFullHeat) {
+            mainPitch.reset(pitchConfig.maxPitch(), pitchConfig.maxPitch());
+        } else if (!lastShotAtFullHeat) {
+            mainPitch.setTarget(0f);
+            float peak = pitchConfig.maxPitch() * Math.clamp(mainPitchProgress(heat), 0f, 1f);
+            float remainingLift = Math.max(0f, peak - mainPitch.getPosition());
+            // 以临界阻尼弹簧的解析峰值估算冲量，实际轨迹由半隐式积分推进。
+            mainPitch.addImpulse(remainingLift * pitchConfig.omega() * (float) Math.E);
+        }
         // VisualRecoilMix 的相位种子；旧实现是在 applyImpulse 里随每发重置的。
         randomSeed = random.nextFloat();
         randomSeed2 = random.nextFloat();
-        // 让渲染线程立刻拿到新的 seed / sinceShot=0 / heat，而不是等下一次 100Hz 推进。
-        publishSnapshot();
+        // 把这发的相位、时间和热度一起发布给渲染线程。
+        publishSnapshot(reachedFullHeat);
     }
 
     @Override
@@ -227,7 +308,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
         float globalPitch = frame.globalPitch();
         float globalYaw = frame.globalYaw();
-        float localPitch = frame.localPitch();
+        // 主上抬以正数存储，合成到俯仰偏移时向上为负。
+        float localPitch = frame.localPitch() - frame.mainPitch;
         float localYaw = frame.localYaw();
 
         float aimingProgress = Client.getAimingProgress();
@@ -243,7 +325,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
                 || Math.abs(localYaw) >= POSE_EPSILON_DEG;
         boolean hasShake = Math.abs(shake.x()) + Math.abs(shake.y())
                 + Math.abs(shake.rotX()) + Math.abs(shake.rotY())
-                + Math.abs(zBack) >= data.visualShake().epsilon();
+                + Math.abs(zBack) >= 1.0e-4f;
         if (!hasPose && !hasShake) {
             return;
         }
@@ -261,19 +343,12 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * 参数生成额外的位移抖动（shakeX/Y）、旋转抖动（shakeRotX/Y）和后移 Z。
      *
      * <p>ADS 的插值沿用旧实现：aimingProgress 先平方，再在“腰射值 1”和 mix 的 ADS 因子之间
-     * lerp。demo 没有后移位移，所以 back 层的 omega 固定取 {@code backOmegaMin}
-     * （旧实现会按后移位移在 min/max 之间插值）。</p>
+     * lerp。demo 的物理后移为零，对应旧公式的 {@code backOmegaMin}。</p>
      */
     private VisualShake computeVisualShake(FrameSample frame, float aimingProgress) {
-        RecoilData recoilData = legacyData;
-        VisualRecoilMix mix = recoilData == null ? null : recoilData.getVisualRecoilMix();
-        if (mix == null) {
-            return VisualShake.ZERO;
-        }
-
-        VisualShakeProfile profile = data.visualShake();
-        float sinceShot = frame.sinceShot() + frame.ageNanos() / 1_000_000_000f;
-        if (!(sinceShot >= 0f) || sinceShot >= profile.timeLimit()) {
+        VisualRecoilMix mix = visualRecoilMix;
+        float sinceShot = frame.sinceShot();
+        if (mix == null || sinceShot >= 3f) {
             return VisualShake.ZERO;
         }
 
@@ -284,14 +359,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         float backZetaAds = Mth.lerp(aimingProgress, 1f, mix.backAdsZetaFactor());
         float rotZetaAds = Mth.lerp(aimingProgress, 1f, mix.rotAdsZetaFactor());
 
-        float scale = (1f + heat * profile.heatShakeScale()) * shakeAds * mix.shakeScale();
-        float omega = (1f + heat * profile.heatOmegaScale()) * profile.baseOmega();
+        float scale = (1f + heat * 0.6f) * shakeAds * mix.shakeScale();
+        float omega = (1f + heat * 1.5f) * 22f;
         float rand = (frame.randomSeed() * 0.5f + 0.5f) * heat;
-        float halfPI = (float) (Math.PI * (profile.phaseBase() + rand * profile.phaseJitter()));
+        float halfPI = (float) (Math.PI * (0.45f + rand * 0.1f));
         float shakeX = (float) Utils.dampedOscillation(
-                sinceShot, scale, omega, profile.zetaX(), rand * halfPI * profile.shakeXPhaseScale());
+                sinceShot, scale, omega, 0.26f, rand * halfPI * 0.67f);
         float shakeY = (float) Utils.dampedOscillation(
-                sinceShot, scale, omega * profile.shakeYOmegaScale(), profile.zetaY(), rand * halfPI);
+                sinceShot, scale, omega * 1.1f, 0.28f, rand * halfPI);
 
         float rotScale = mix.rotScale();
         float ry = Math.signum(frame.randomSeed() - 0.5f)
@@ -301,14 +376,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         float rotOmega = mix.rotOmega() * rotOmegaAds;
         float rotZeta = mix.rotZeta() * rotZetaAds;
         float shakeRotY = (float) Utils.dampedOscillation(
-                sinceShot, ry * rotScale, rotOmega, rotZeta, profile.rotPhase());
+                sinceShot, ry * rotScale, rotOmega, rotZeta, PHI_SHAKE_ROT);
         float shakeRotX = (float) Utils.dampedOscillation(
-                sinceShot, rx * rotScale, rotOmega, rotZeta, profile.rotPhase());
+                sinceShot, rx * rotScale, rotOmega, rotZeta, PHI_SHAKE_ROT);
 
         float backOmega = mix.backOmegaMin() * backOmegaAds;
         float backZeta = mix.backZeta() * backZetaAds;
         float visualBackZ = (float) Utils.dampedOscillation(
-                sinceShot, mix.backScale(), backOmega, backZeta, profile.backPhase());
+                sinceShot, mix.backScale(), backOmega, backZeta, PHI_VISUAL_BACK_Z);
 
         return new VisualShake(shakeX, shakeY, shakeRotX, shakeRotY, visualBackZ);
     }
@@ -326,14 +401,15 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      */
     private FrameSample sampleFrame() {
         synchronized (stateLock) {
-            long ageNanos = System.nanoTime() - lastPhysicsUpdateNanos;
+            long now = System.nanoTime();
+            long ageNanos = now - lastPhysicsUpdateNanos;
             float alpha = (float) (ageNanos / PHYSICS_TICK_NANOS);
             if (!(alpha > 0f)) {
                 alpha = 0f;
             } else if (alpha > 1f) {
                 alpha = 1f;
             }
-            frameSample.fill(prevSnapshot, currSnapshot, alpha, ageNanos);
+            frameSample.fill(prevSnapshot, currSnapshot, alpha, ageNanos, now);
             return frameSample;
         }
     }
@@ -369,6 +445,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float globalYaw;
         private float localPitch;
         private float localYaw;
+        private float mainPitch;
         private float globalPitchTarget;
         private float globalYawTarget;
         private float localPitchTarget;
@@ -377,7 +454,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float yawVelocity;
         private float activity;
         private float recoilHeat;
-        private float sinceShot = Float.POSITIVE_INFINITY;
+        private boolean hasShot;
+        private long lastShootNanos;
         private float randomSeed;
         private float randomSeed2;
 
@@ -386,6 +464,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.globalYaw = other.globalYaw;
             this.localPitch = other.localPitch;
             this.localYaw = other.localYaw;
+            this.mainPitch = other.mainPitch;
             this.globalPitchTarget = other.globalPitchTarget;
             this.globalYawTarget = other.globalYawTarget;
             this.localPitchTarget = other.localPitchTarget;
@@ -394,7 +473,6 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.yawVelocity = other.yawVelocity;
             this.activity = other.activity;
             this.recoilHeat = other.recoilHeat;
-            this.sinceShot = other.sinceShot;
             this.randomSeed = other.randomSeed;
             this.randomSeed2 = other.randomSeed2;
         }
@@ -409,11 +487,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float globalYaw;
         private float localPitch;
         private float localYaw;
+        private float mainPitch;
 
         private float logicGlobalPitch;
         private float logicGlobalYaw;
         private float logicLocalPitch;
         private float logicLocalYaw;
+        private float logicMainPitch;
 
         private float globalPitchTarget;
         private float globalYawTarget;
@@ -431,11 +511,12 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float alpha;
         private long ageNanos;
 
-        private void fill(RecoilSnapshot from, RecoilSnapshot to, float alpha, long ageNanos) {
+        private void fill(RecoilSnapshot from, RecoilSnapshot to, float alpha, long ageNanos, long now) {
             this.logicGlobalPitch = to.globalPitch;
             this.logicGlobalYaw = to.globalYaw;
             this.logicLocalPitch = to.localPitch;
             this.logicLocalYaw = to.localYaw;
+            this.logicMainPitch = to.mainPitch;
             this.globalPitchTarget = to.globalPitchTarget;
             this.globalYawTarget = to.globalYawTarget;
             this.localPitchTarget = to.localPitchTarget;
@@ -444,7 +525,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.yawVelocity = to.yawVelocity;
             this.activity = to.activity;
             this.recoilHeat = to.recoilHeat;
-            this.sinceShot = to.sinceShot;
+            this.sinceShot = to.hasShot ? (now - to.lastShootNanos) / 1_000_000_000f : Float.POSITIVE_INFINITY;
             this.randomSeed = to.randomSeed;
             this.randomSeed2 = to.randomSeed2;
 
@@ -454,6 +535,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.globalYaw = lerp(from.globalYaw, to.globalYaw, alpha);
             this.localPitch = lerp(from.localPitch, to.localPitch, alpha);
             this.localYaw = lerp(from.localYaw, to.localYaw, alpha);
+            this.mainPitch = lerp(from.mainPitch, to.mainPitch, alpha);
         }
 
         private float globalPitch() {
@@ -567,25 +649,20 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         return -poseYaw;
     }
 
-    /**
-     * Demo：没有使用旧 RecoilData 的 impulse / controller；只有
-     * {@link VisualRecoilMix} 会在 {@link #applyTransformPost} 里参与附加抖动。
-     * 保留引用也给 {@link #getRecoilData()} 返回原对象。
-     */
     @Override
-    public void setRecoilData(RecoilData data) {
-        this.legacyData = data;
+    public void setVisualRecoilMix(VisualRecoilMix mix) {
+        visualRecoilMix = mix;
     }
 
     @Override
-    public RecoilData getRecoilData() {
-        return legacyData;
+    public VisualRecoilMix getVisualRecoilMix() {
+        return visualRecoilMix;
     }
 
     /** 持续射击热度（0~1），移植自旧 RecoilUpdater 的 recoilHeat。 */
     @Override
     public float getRecoilHeat() {
-        return recoilHeat;
+        return (float) (recoilHeatShots / data.recoilHeat().shotsToStable());
     }
 
     @Override
@@ -609,9 +686,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         return v;
     }
 
-    /** 两层叠加后的 pitch（度）。 */
+    /** 主上抬和两层随机旋转叠加后的 pitch（度）。 */
     public float getPitch() {
-        return handler.getPitch();
+        return handler.getPitch() - getMainPitch();
+    }
+
+    public float getMainPitch() {
+        return mainPitch.getPosition();
     }
 
     /** 两层叠加后的 yaw（度）。 */
@@ -620,7 +701,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     }
 
     public float getPitchVelocity() {
-        return handler.getPitchVelocity();
+        return handler.getPitchVelocity() - mainPitch.getVelocity();
     }
 
     public float getYawVelocity() {
@@ -674,7 +755,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
                 frame.localPitchTarget(), frame.localYawTarget()));
         sb.append(String.format(Locale.ROOT,
                 "        T p %+7.3f y %+7.3f  v p %+7.2f y %+7.2f\n",
-                frame.logicGlobalPitch() + frame.logicLocalPitch(),
+                frame.logicGlobalPitch() + frame.logicLocalPitch() - frame.logicMainPitch,
                 frame.logicGlobalYaw() + frame.logicLocalYaw(),
                 frame.pitchVelocity(), frame.yawVelocity()));
         sb.append(String.format(Locale.ROOT,
@@ -682,13 +763,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
                 frame.globalPitch(), frame.globalYaw(), frame.localPitch(), frame.localYaw()));
         sb.append(String.format(Locale.ROOT,
                 "        T p %+7.3f y %+7.3f  alpha %.2f\n",
-                frame.globalPitch() + frame.localPitch(),
+                frame.globalPitch() + frame.localPitch() - frame.mainPitch,
                 frame.globalYaw() + frame.localYaw(),
                 frame.alpha()));
         sb.append(String.format(Locale.ROOT,
-                "kick    p %+7.3f y %+7.3f\n",
-                frame.logicGlobalPitch() + frame.logicLocalPitch(),
-                poseYawToPlayerYaw(frame.logicGlobalYaw() + frame.logicLocalYaw())));
+                "kick    p %+7.3f y %+7.3f  main p %+7.3f\n",
+                frame.logicGlobalPitch() + frame.logicLocalPitch() - frame.logicMainPitch,
+                poseYawToPlayerYaw(frame.logicGlobalYaw() + frame.logicLocalYaw()), frame.logicMainPitch));
         sb.append(String.format(Locale.ROOT,
                 "act %.3f  heat %.3f  dt %.1f ms", frame.activity(), frame.recoilHeat(),
                 frame.ageNanos() / 1_000_000.0f));

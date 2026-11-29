@@ -3,6 +3,7 @@ package com.sheridan.gcr.client;
 import com.sheridan.gcr.client.recoil.IRecoilCameraHandler;
 import com.sheridan.gcr.client.recoil.IRecoilUpdater;
 import com.sheridan.gcr.client.recoil.RecoilCameraHandler;
+import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.RecoilHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -50,8 +51,7 @@ public class ClassHotReloader {
     /**
      * 热重载当前开发中的后坐力 updater，并把新实例装回 {@link RecoilHandler}。
      *
-     * <p>新实例会继承旧实例的 {@code RecoilData} 引用，避免换实例后
-     * {@code getRecoilData()} 变成 null。开火活动、弹簧状态、上次开火时间这些瞬态会从零开始；
+     * <p>新实例会继承旧实例数据和当前枪的视觉混合参数。开火活动、弹簧状态、上次开火时间这些瞬态会从零开始；
      * 相机层已经累积的后坐力要等热重载后的下一枪才会开始回落。</p>
      */
     public static void reloadRecoilUpdater() {
@@ -63,8 +63,12 @@ public class ClassHotReloader {
         reloadPackage(sourceFile(sourceRoot, RECOIL_UPDATER_CLASS).getParent(), RECOIL_UPDATER_CLASS,
                 IRecoilUpdater.class, reloaded -> {
                     IRecoilUpdater previous = RecoilHandler.INSTANCE.getRecoilUpdater();
-                    if (previous != null && previous.getRecoilData() != null) {
-                        reloaded.setRecoilData(previous.getRecoilData());
+                    if (previous != null) {
+                        RecoilData recoilData = previous.getRecoilData();
+                        if (recoilData != null) {
+                            reloaded.setRecoilData(recoilData);
+                        }
+                        reloaded.setVisualRecoilMix(previous.getVisualRecoilMix());
                     }
                     RecoilHandler.INSTANCE.setRecoilUpdater(reloaded);
                 });

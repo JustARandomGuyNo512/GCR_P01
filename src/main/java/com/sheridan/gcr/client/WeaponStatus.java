@@ -7,6 +7,7 @@ import com.sheridan.gcr.client.model.modular.animation.eventSys.EventType;
 import com.sheridan.gcr.client.model.modular.IModularModel;
 import com.sheridan.gcr.client.model.modular.IScopeModel;
 import com.sheridan.gcr.client.model.modular.ModuleModelRegister;
+import com.sheridan.gcr.client.recoil.IRecoilUpdater;
 import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.RecoilHandler;
 import com.sheridan.gcr.client.render.GunPoseHandler;
@@ -204,7 +205,9 @@ public class WeaponStatus {
                 rightArmHold = gun.getRightArmHolding(itemStack);
                 handlePropertiesUpdate(gun, itemStack);
                 RecoilData recoilData = getGun().getRecoilData();
-                RecoilHandler.INSTANCE.getRecoilUpdater().setRecoilData(recoilData);
+                IRecoilUpdater recoilUpdater = RecoilHandler.INSTANCE.getRecoilUpdater();
+                recoilUpdater.setRecoilData(recoilData);
+                recoilUpdater.setVisualRecoilMix(recoilData == null ? null : recoilData.getVisualRecoilMix());
             }
             lastHeat = heat;
             heat = gun.getCurrHeat(itemStack, localPlayer.level().getGameTime());

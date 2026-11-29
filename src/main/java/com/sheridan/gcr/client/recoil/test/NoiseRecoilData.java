@@ -1,28 +1,31 @@
 package com.sheridan.gcr.client.recoil.test;
 
+import com.sheridan.gcr.client.recoil.VisualRecoilMix;
+
 /**
  * Demo 版后坐力数据：不再描述“力 / 弹簧常数”，而是描述两层随机旋转的包络。
  *
  * <p>和旧 {@code RecoilData} 的 {@code RecoilImpulse + RecoilController} 不同，
  * 这里不再用冲量 / 刚度 / 阻尼描述“枪怎么动”；每层只有：</p>
  * <ul>
- *   <li>{@code pitchRange / yawRange}：单层实际输出的半幅上界（度），满 activity 时靠标定接近该幅度；</li>
+ *   <li>{@code pitchRange / yawRange}：单层输出的基础半幅上界（度），updater 可动态调控实际范围；</li>
  *   <li>{@code noiseHz}：噪声推进速度，决定“变相”多快；</li>
  *   <li>{@code noiseAlpha}：噪声目标的 EMA 平滑系数，1 为原始噪声，越小越黏；</li>
  *   <li>{@code omega / zeta}：弹簧跟随的快慢和阻尼，主要影响过程手感；ζ&lt;1 时会有少量超调。</li>
- *   <li>{@code visualShake}：旧 VisualRecoilMix 在渲染层的响应参数（相位 / 基频 / 时间窗等）。</li>
- *   <li>{@code recoilHeat}：持续射击时的热度累积 / 回落参数。</li>
  * </ul>
  *
  * <p>两层叠加：global 大范围慢漂移，local 小范围快抖动。具体的弹簧实现见
  * {@link NoiseRotationSpring}，demo updater 见 {@link DemoRecoilUpdater}。</p>
+ * <p>{@code mainPitch} 配置独立的一维上抬弹簧。</p>
+ * <p>{@code visualRecoilMix} 配置枪模的附加振荡，可传 null 关闭。{@code recoilHeat} 配置热度累积和回落。</p>
  */
 public record NoiseRecoilData(
         Layer global,
         Layer local,
+        MainPitch mainPitch,
         float holdTime,
         float recoverTime,
-        VisualShakeProfile visualShake,
+        VisualRecoilMix visualRecoilMix,
         RecoilHeatProfile recoilHeat
 ) {
     public NoiseRecoilData {
@@ -32,8 +35,8 @@ public record NoiseRecoilData(
         if (local == null) {
             throw new IllegalArgumentException("local must not be null");
         }
-        if (visualShake == null) {
-            throw new IllegalArgumentException("visualShake must not be null");
+        if (mainPitch == null) {
+            throw new IllegalArgumentException("mainPitch must not be null");
         }
         if (recoilHeat == null) {
             throw new IllegalArgumentException("recoilHeat must not be null");
@@ -51,16 +54,25 @@ public record NoiseRecoilData(
         return new NoiseRecoilData(
                 new Layer(4f, 4f, 1f, 0.55f, 10f, 0.9f),
                 new Layer(2.5f, 2.5f, 5f, 0.8f, 45f, 0.8f),
+                MainPitch.defaults(),
                 0.12f, 0.35f,
-                VisualShakeProfile.defaults(),
+                defaultVisualRecoilMix(),
                 RecoilHeatProfile.defaults());
+    }
+
+    static VisualRecoilMix defaultVisualRecoilMix() {
+        // 以旧 M4A1 的视觉参数作为 demo 的默认值。
+        return new VisualRecoilMix(
+                0.46f, 25f, 28f, 1.5f, 0.9f, 1.6f,
+                0.56f, 65f, 0.47f, 1.15f, 2.5f,
+                0.0126f, 0.35f);
     }
 
     /**
      * 单层随机旋转参数。
      *
-     * @param pitchRange 俯仰输出的半幅上界（度）
-     * @param yawRange   偏航输出的半幅上界（度）
+     * @param pitchRange 俯仰输出的基础半幅上界（度）
+     * @param yawRange   偏航输出的基础半幅上界（度）
      * @param noiseHz    噪声推进速度（Hz）；越大目标变化越快
      * @param noiseAlpha 噪声目标 EMA 系数（0~1，按 100Hz 归一化）；1 为原始噪声，
      *                   0 表示完全冻结在首次采样值（通常不用）
@@ -91,6 +103,21 @@ public record NoiseRecoilData(
             if (!(zeta >= 0f) || !Float.isFinite(zeta)) {
                 throw new IllegalArgumentException("zeta must be finite and >= 0: " + zeta);
             }
+        }
+    }
+
+    /** 上抬角上限（度）、弹簧固有频率（rad/s）和阻尼比。 */
+    public record MainPitch(float maxPitch, float omega, float zeta) {
+        public MainPitch {
+            requireRange("maxPitch", maxPitch);
+            if (!(omega > 0f) || !Float.isFinite(omega)) {
+                throw new IllegalArgumentException("omega must be finite and > 0: " + omega);
+            }
+            requireRange("zeta", zeta);
+        }
+
+        public static MainPitch defaults() {
+            return new MainPitch(6f, 32f, 1f);
         }
     }
 

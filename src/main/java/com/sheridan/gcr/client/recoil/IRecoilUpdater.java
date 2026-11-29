@@ -15,8 +15,21 @@ public interface IRecoilUpdater {
     void applyTransformPost(PoseStack poseStack, boolean aiming, float particleTicks, IGunModel model);
     float getGunKickPitch();
     float getGunKickYaw();
-    void setRecoilData(RecoilData data);
-    RecoilData getRecoilData();
+    default void setRecoilData(RecoilData data) {}
+
+    default RecoilData getRecoilData() {
+        return null;
+    }
+
+    /** 独立配置枪模视觉振荡参数的 updater 使用此入口。 */
+    default void setVisualRecoilMix(VisualRecoilMix mix) {}
+
+    /** 返回当前枪模视觉振荡参数；默认从兼容数据中读取。 */
+    default VisualRecoilMix getVisualRecoilMix() {
+        RecoilData data = getRecoilData();
+        return data == null ? null : data.getVisualRecoilMix();
+    }
+
     float getRecoilHeat();
     float getCamShakeZ();
     float distFromLastShoot();
