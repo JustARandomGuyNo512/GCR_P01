@@ -83,7 +83,7 @@ public final class NoiseRecoilHandler {
                 seed);
     }
 
-    /** 每一发开火调用一次：随机层保持满幅，并重新开始计算停火时间。 */
+    /** 每一发开火把 activity 拉满，并重新开始计算停火时间。 */
     public void onShoot() {
         this.activity = 1f;
         this.sinceShot = 0f;
@@ -91,6 +91,11 @@ public final class NoiseRecoilHandler {
 
     /** 每个逻辑帧调用一次（建议 100Hz）。 */
     public void update(float dt) {
+        update(dt, 1f, 1f);
+    }
+
+    /** 每层用自己的随机热度进度缩放目标，activity 控制停火回正。 */
+    void update(float dt, float globalProgress, float localProgress) {
         if (!(dt > 0f) || !Float.isFinite(dt)) {
             return;
         }
@@ -105,8 +110,8 @@ public final class NoiseRecoilHandler {
             }
         }
 
-        global.setScale(activity);
-        local.setScale(activity);
+        global.setScale(activity * globalProgress);
+        local.setScale(activity * localProgress);
         global.update(dt);
         local.update(dt);
     }

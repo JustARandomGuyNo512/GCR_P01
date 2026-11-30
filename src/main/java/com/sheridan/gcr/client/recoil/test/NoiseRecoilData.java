@@ -17,7 +17,7 @@ import com.sheridan.gcr.client.recoil.VisualRecoilMix;
  * <p>两层叠加：global 大范围慢漂移，local 小范围快抖动。具体的弹簧实现见
  * {@link NoiseRotationSpring}，demo updater 见 {@link DemoRecoilUpdater}。</p>
  * <p>{@code mainPitch} 配置独立的一维上抬弹簧。</p>
- * <p>{@code visualRecoilMix} 配置枪模的附加振荡，可传 null 关闭。{@code recoilHeat} 配置热度累积和回落。</p>
+ * <p>{@code visualRecoilMix} 配置枪模的附加振荡，可传 null 关闭。三路热度各有一份 {@link RecoilHeatProfile}。</p>
  */
 public record NoiseRecoilData(
         Layer global,
@@ -26,7 +26,9 @@ public record NoiseRecoilData(
         float holdTime,
         float recoverTime,
         VisualRecoilMix visualRecoilMix,
-        RecoilHeatProfile recoilHeat
+        RecoilHeatProfile recoilHeat,
+        RecoilHeatProfile randHeatGlobal,
+        RecoilHeatProfile randHeatLocal
 ) {
     public NoiseRecoilData {
         if (global == null) {
@@ -41,12 +43,22 @@ public record NoiseRecoilData(
         if (recoilHeat == null) {
             throw new IllegalArgumentException("recoilHeat must not be null");
         }
+        if (randHeatGlobal == null || randHeatLocal == null) {
+            throw new IllegalArgumentException("both random heat profiles are required");
+        }
         if (!(holdTime >= 0f) || !Float.isFinite(holdTime)) {
             throw new IllegalArgumentException("holdTime must be finite and >= 0: " + holdTime);
         }
         if (!(recoverTime > 0f) || !Float.isFinite(recoverTime)) {
             throw new IllegalArgumentException("recoverTime must be finite and > 0: " + recoverTime);
         }
+    }
+
+    public NoiseRecoilData(Layer global, Layer local, MainPitch mainPitch, float holdTime, float recoverTime,
+                           VisualRecoilMix visualRecoilMix, RecoilHeatProfile recoilHeat) {
+        this(global, local, mainPitch, holdTime, recoverTime, visualRecoilMix, recoilHeat,
+                new RecoilHeatProfile(13f, 0.1f, 0.05f, 0.35f, 1f),
+                new RecoilHeatProfile(13f, 0.1f, 0.05f, 0.65f, 1f));
     }
 
     /** Demo 默认值：global 大而慢，local 小而快。 */

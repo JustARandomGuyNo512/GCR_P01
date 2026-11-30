@@ -77,6 +77,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     /** 用等效发数累积热度，让达到设定发数时能准确封顶。 */
     private double recoilHeatShots;
+    private double randHeatGlobalShots;
+    private double randHeatLocalShots;
     private boolean lastShotAtFullHeat;
 
     public DemoRecoilUpdater() {
@@ -89,8 +91,26 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
                 new NoiseRecoilData.Layer(1.2f, 1.2f, 13f, 0.8f, 75f, 0.7f),
                 defaultMainPitch(),
                 0.12f, 0.35f,
-                NoiseRecoilData.defaultVisualRecoilMix(),
-                defaultRecoilHeat());
+                defaultVisualRecoilMix(),
+                defaultRecoilHeat(),
+                defaultRandHeatGlobal(),
+                defaultRandHeatLocal());
+    }
+
+    static VisualRecoilMix defaultVisualRecoilMix() {
+        // 以旧 M4A1 的视觉参数作为 demo 的默认值。
+        return new VisualRecoilMix(
+                0.46f, 25f, 28f, 1.5f, 0.9f, 1.6f,
+                0.56f, 60f, 0.47f, 1.15f, 2.5f,
+                0.0125f, 0.35f);
+    }
+
+    static RecoilHeatProfile defaultRandHeatGlobal() {
+        return new RecoilHeatProfile(13f, 0.025f, 0.05f, 0.4f, 1f);
+    }
+
+    static RecoilHeatProfile defaultRandHeatLocal() {
+        return new RecoilHeatProfile(13f, 0.025f, 0.05f, 0.35f, 1f);
     }
 
 
@@ -176,8 +196,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         RecoilRanges ranges = calculateRecoilRanges(requestedRanges, dt);
         handler.getGlobalSpring().setRanges(ranges.globalPitch(), ranges.globalYaw());
         handler.getLocalSpring().setRanges(ranges.localPitch(), ranges.localYaw());
-        handler.update(dt);
-        updateRecoilHeat(Client.WEAPON_STATUS.getFireInterval());
+        updateHeat(Client.WEAPON_STATUS.getFireInterval());
+        handler.update(dt, getRandHeatGlobal(), getRandHeatLocal());
         if (lastShotAtFullHeat) {
             float release = (float) ((time - lastShootTime) / FULL_HEAT_PITCH_RELEASE_SECONDS);
             float target = data.mainPitch().maxPitch() * Math.max(0f, 1f - release * release);
@@ -198,19 +218,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     }
 
     /**
-     * 移植自旧 {@code RecoilUpdater.updateRecoilHeat}：停火超过
-     * {@code fireInterval + recoveryDelay} 后，每个 100Hz 帧扣掉
-     * {@link RecoilHeatProfile#recoveryRate()}。
-     *
-     * <p>旧实现就是按“每个 update 调用扣一次”写的，这里保持同样的时间基准；
-     * 热度的累加在 {@link #onShoot()} 里完成。</p>
+     * 三路热度各自按配置回落，射击间隔和停火时间共用。
      */
-    private void updateRecoilHeat(float fireIntervalSeconds) {
-        RecoilHeatProfile profile = data.recoilHeat();
+    private void updateHeat(float fireIntervalSeconds) {
         float sinceShot = hasShot ? (float) (time - lastShootTime) : Float.POSITIVE_INFINITY;
-        if (sinceShot > fireIntervalSeconds + profile.recoveryDelay()) {
-            recoilHeatShots = Math.max(0.0, recoilHeatShots - (double) profile.recoveryRate() * profile.shotsToStable());
-        }
+        recoilHeatShots = data.recoilHeat().recover(recoilHeatShots, sinceShot, fireIntervalSeconds);
+        randHeatGlobalShots = data.randHeatGlobal().recover(randHeatGlobalShots, sinceShot, fireIntervalSeconds);
+        randHeatLocalShots = data.randHeatLocal().recover(randHeatLocalShots, sinceShot, fireIntervalSeconds);
     }
 
     /** 将原始线性热度映射为主上抬进度。默认二次缓出，前几发抬升较快。 */
@@ -263,7 +277,9 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         lastShootNanos = System.nanoTime();
         hasShot = true;
         boolean continuingFullHeat = lastShotAtFullHeat && recoilHeatShots > 0.0;
-        recoilHeatShots = Math.min(data.recoilHeat().shotsToStable(), recoilHeatShots + 1.0);
+        recoilHeatShots = data.recoilHeat().addShot(recoilHeatShots);
+        randHeatGlobalShots = data.randHeatGlobal().addShot(randHeatGlobalShots);
+        randHeatLocalShots = data.randHeatLocal().addShot(randHeatLocalShots);
         float heat = getRecoilHeat();
         NoiseRecoilData.MainPitch pitchConfig = data.mainPitch();
         lastShotAtFullHeat = heat >= 1f;
@@ -662,7 +678,17 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     /** 持续射击热度（0~1），移植自旧 RecoilUpdater 的 recoilHeat。 */
     @Override
     public float getRecoilHeat() {
-        return (float) (recoilHeatShots / data.recoilHeat().shotsToStable());
+        return data.recoilHeat().linearHeat(recoilHeatShots);
+    }
+
+    /** 武器线程读取的 global 随机进度，已应用 start 和 exp。 */
+    public float getRandHeatGlobal() {
+        return data.randHeatGlobal().progress(randHeatGlobalShots);
+    }
+
+    /** 武器线程读取的 local 随机进度，已应用 start 和 exp。 */
+    public float getRandHeatLocal() {
+        return data.randHeatLocal().progress(randHeatLocalShots);
     }
 
     @Override
@@ -771,8 +797,10 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
                 frame.logicGlobalPitch() + frame.logicLocalPitch() - frame.logicMainPitch,
                 poseYawToPlayerYaw(frame.logicGlobalYaw() + frame.logicLocalYaw()), frame.logicMainPitch));
         sb.append(String.format(Locale.ROOT,
-                "act %.3f  heat %.3f  dt %.1f ms", frame.activity(), frame.recoilHeat(),
+                "act %.3f  heat %.3f  dt %.1f ms\n", frame.activity(), frame.recoilHeat(),
                 frame.ageNanos() / 1_000_000.0f));
+        sb.append(String.format(Locale.ROOT,
+                "randHeatLocal %.3f  randHeatGlobal %.3f", getRandHeatLocal(), getRandHeatGlobal()));
         return sb.toString();
     }
 }
