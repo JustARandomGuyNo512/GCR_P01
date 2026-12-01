@@ -25,6 +25,8 @@ import java.util.SplittableRandom;
  * 的接口适配、时间记录和视觉合成。每把枪独立提供 {@link VisualRecoilMix}，开火后按其参数
  * 叠加枪模的位移抖动、旋转抖动和 Z 轴后移。</p>
  *
+ * <p>Z 轴后移还会叠加独立弹簧的位移，每发给弹簧施加固定的速度冲量。</p>
+ *
  * <p>主上抬由逐发冲量驱动的一维弹簧产生，和 local 层一起绕模型原点旋转。
  * global 层绕 {@link IGunModel#getHandRotPivot()}
  * 转，表现为整把枪被手腕带着慢慢摆；local 层绕模型原点转，表现为枪口附近的高频抖动。
@@ -50,6 +52,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     private final NoiseRecoilData data;
     private final NoiseRecoilHandler handler;
     private final Spring1D mainPitch;
+    private final Spring1D back;
     /** 当前枪独立的视觉振荡参数，由枪切换入口直接发布。 */
     private volatile VisualRecoilMix visualRecoilMix;
     /** 外部线程一次发布四轴范围，武器线程每次 update 只读取同一份不可变数据。 */
@@ -89,7 +92,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         return new NoiseRecoilData(
                 new NoiseRecoilData.Layer(4, 4, 1.8f, 0.7f, 11f, 1),
                 new NoiseRecoilData.Layer(1.2f, 1.2f, 13f, 0.8f, 75f, 0.7f),
-                defaultMainPitch(),
+                new NoiseRecoilData.MainPitch(5f, 10f, 0.65f),
+                new NoiseRecoilData.Back(4.5f, 18f, 0.85f),
                 0.12f, 0.35f,
                 defaultVisualRecoilMix(),
                 defaultRecoilHeat(),
@@ -100,8 +104,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     static VisualRecoilMix defaultVisualRecoilMix() {
         // 以旧 M4A1 的视觉参数作为 demo 的默认值。
         return new VisualRecoilMix(
-                0.46f, 25f, 28f, 1.5f, 0.9f, 1.6f,
-                0.56f, 60f, 0.47f, 1.15f, 2.5f,
+                0, 25f, 28f, 1.5f, 0.9f, 1.6f,
+                0.56f, 65f, 0.47f, 1.15f, 2.5f,
                 0.0125f, 0.35f);
     }
 
@@ -111,11 +115,6 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     static RecoilHeatProfile defaultRandHeatLocal() {
         return new RecoilHeatProfile(13f, 0.025f, 0.05f, 0.35f, 1f);
-    }
-
-
-    public static NoiseRecoilData.MainPitch defaultMainPitch() {
-        return new NoiseRecoilData.MainPitch(7f, 10f, 0.8f);
     }
 
 
@@ -131,6 +130,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         this.data = data;
         this.handler = NoiseRecoilHandler.fromData(data);
         this.mainPitch = Spring1D.ofResponse(data.mainPitch().omega(), data.mainPitch().zeta());
+        this.back = Spring1D.ofResponse(data.back().omega(), data.back().zeta());
         this.visualRecoilMix = data.visualRecoilMix();
         this.requestedRanges = new RecoilRanges(
                 data.global().pitchRange(), data.global().yawRange(),
@@ -209,6 +209,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         if (pitch != boundedPitch) {
             mainPitch.reset(boundedPitch, mainPitch.getTarget());
         }
+        back.update(dt);
 
         // 兼容旧 RecoilCameraHandler：它把 getCameraSpeed() 当“每次 update 的增量”累加，
         // 所以这里返回 velocity * dt，而不是 velocity 本身。
@@ -246,6 +247,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             currSnapshot.localPitch = handler.getLocalPitch();
             currSnapshot.localYaw = handler.getLocalYaw();
             currSnapshot.mainPitch = getMainPitch();
+            currSnapshot.backZ = back.getPosition();
             if (snapMainPitch) {
                 prevSnapshot.mainPitch = currSnapshot.mainPitch;
             }
@@ -273,6 +275,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     /** Demo / 测试用：不依赖 Player 的开火入口。 */
     public void onShoot() {
         handler.onShoot();
+        back.addImpulse(data.back().impact());
         lastShootTime = time;
         lastShootNanos = System.nanoTime();
         hasShot = true;
@@ -303,7 +306,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     @Override
     public void applyImpulse(float impulseZ, float pitch, float yaw,
                              float globalPitch, float globalYaw, float shakeRoll) {
-        // Demo：新模型是目标驱动，不再使用旧冲量。
+        // Demo 的逐发冲量由 onShoot 按自身配置施加。
     }
 
     /**
@@ -311,7 +314,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      *
      * <p>组合顺序沿用旧 {@code RecoilUpdater}：先应用 VisualRecoilMix 的位移抖动并绕握把
      * 枢轴（{@link IGunModel#getHandRotPivot()} 的 z）做 global 旋转，再绕模型原点做 local
-     * 旋转并叠加 mix 的旋转抖动，最后应用 mix 的后移 Z。</p>
+     * 旋转并叠加 mix 的旋转抖动，最后应用 mix 和独立弹簧的 Z 轴位移。</p>
      *
      * <p>物理线程 100Hz、渲染帧率不固定，所以角度在上一帧和当前帧快照之间线性插值，
      * 避免掉帧时枪模一跳一跳。ADS 因子读取 {@link Client#getAimingProgress()} 和
@@ -333,7 +336,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         float adsZCompensation = Client.WEAPON_STATUS.getLerpAdsZCompensation(particleTicks);
 
         VisualShake shake = computeVisualShake(frame, aimingProgress);
-        float zBack = shake.backZ() * Mth.lerp(aimingProgress, 1f, adsZCompensation);
+        float visualBackZ = shake.backZ() * Mth.lerp(aimingProgress, 1f, adsZCompensation);
+        float zBack = frame.backZ + visualBackZ;
 
         boolean hasPose = Math.abs(globalPitch) >= POSE_EPSILON_DEG
                 || Math.abs(globalYaw) >= POSE_EPSILON_DEG
@@ -359,7 +363,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * 参数生成额外的位移抖动（shakeX/Y）、旋转抖动（shakeRotX/Y）和后移 Z。
      *
      * <p>ADS 的插值沿用旧实现：aimingProgress 先平方，再在“腰射值 1”和 mix 的 ADS 因子之间
-     * lerp。demo 的物理后移为零，对应旧公式的 {@code backOmegaMin}。</p>
+     * lerp。视觉振荡使用 {@code backOmegaMin} 作为基础频率。</p>
      */
     private VisualShake computeVisualShake(FrameSample frame, float aimingProgress) {
         VisualRecoilMix mix = visualRecoilMix;
@@ -462,6 +466,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float localPitch;
         private float localYaw;
         private float mainPitch;
+        private float backZ;
         private float globalPitchTarget;
         private float globalYawTarget;
         private float localPitchTarget;
@@ -481,6 +486,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.localPitch = other.localPitch;
             this.localYaw = other.localYaw;
             this.mainPitch = other.mainPitch;
+            this.backZ = other.backZ;
             this.globalPitchTarget = other.globalPitchTarget;
             this.globalYawTarget = other.globalYawTarget;
             this.localPitchTarget = other.localPitchTarget;
@@ -504,6 +510,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         private float localPitch;
         private float localYaw;
         private float mainPitch;
+        private float backZ;
 
         private float logicGlobalPitch;
         private float logicGlobalYaw;
@@ -552,6 +559,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             this.localPitch = lerp(from.localPitch, to.localPitch, alpha);
             this.localYaw = lerp(from.localYaw, to.localYaw, alpha);
             this.mainPitch = lerp(from.mainPitch, to.mainPitch, alpha);
+            this.backZ = lerp(from.backZ, to.backZ, alpha);
         }
 
         private float globalPitch() {

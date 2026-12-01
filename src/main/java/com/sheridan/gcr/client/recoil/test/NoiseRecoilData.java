@@ -3,10 +3,9 @@ package com.sheridan.gcr.client.recoil.test;
 import com.sheridan.gcr.client.recoil.VisualRecoilMix;
 
 /**
- * Demo 版后坐力数据：不再描述“力 / 弹簧常数”，而是描述两层随机旋转的包络。
+ * Demo 版后坐力数据，包含两层随机旋转以及独立的上抬和后移弹簧。
  *
- * <p>和旧 {@code RecoilData} 的 {@code RecoilImpulse + RecoilController} 不同，
- * 这里不再用冲量 / 刚度 / 阻尼描述“枪怎么动”；每层只有：</p>
+ * <p>每层随机旋转使用以下参数：</p>
  * <ul>
  *   <li>{@code pitchRange / yawRange}：单层输出的基础半幅上界（度），updater 可动态调控实际范围；</li>
  *   <li>{@code noiseHz}：噪声推进速度，决定“变相”多快；</li>
@@ -16,13 +15,14 @@ import com.sheridan.gcr.client.recoil.VisualRecoilMix;
  *
  * <p>两层叠加：global 大范围慢漂移，local 小范围快抖动。具体的弹簧实现见
  * {@link NoiseRotationSpring}，demo updater 见 {@link DemoRecoilUpdater}。</p>
- * <p>{@code mainPitch} 配置独立的一维上抬弹簧。</p>
+ * <p>{@code mainPitch} 配置一维上抬弹簧，{@code back} 配置独立的 Z 轴后移弹簧。</p>
  * <p>{@code visualRecoilMix} 配置枪模的附加振荡，可传 null 关闭。三路热度各有一份 {@link RecoilHeatProfile}。</p>
  */
 public record NoiseRecoilData(
         Layer global,
         Layer local,
         MainPitch mainPitch,
+        Back back,
         float holdTime,
         float recoverTime,
         VisualRecoilMix visualRecoilMix,
@@ -40,6 +40,9 @@ public record NoiseRecoilData(
         if (mainPitch == null) {
             throw new IllegalArgumentException("mainPitch must not be null");
         }
+        if (back == null) {
+            throw new IllegalArgumentException("back must not be null");
+        }
         if (recoilHeat == null) {
             throw new IllegalArgumentException("recoilHeat must not be null");
         }
@@ -52,6 +55,13 @@ public record NoiseRecoilData(
         if (!(recoverTime > 0f) || !Float.isFinite(recoverTime)) {
             throw new IllegalArgumentException("recoverTime must be finite and > 0: " + recoverTime);
         }
+    }
+
+    public NoiseRecoilData(Layer global, Layer local, MainPitch mainPitch, float holdTime, float recoverTime,
+                           VisualRecoilMix visualRecoilMix, RecoilHeatProfile recoilHeat,
+                           RecoilHeatProfile randHeatGlobal, RecoilHeatProfile randHeatLocal) {
+        this(global, local, mainPitch, Back.defaults(), holdTime, recoverTime, visualRecoilMix,
+                recoilHeat, randHeatGlobal, randHeatLocal);
     }
 
     public NoiseRecoilData(Layer global, Layer local, MainPitch mainPitch, float holdTime, float recoverTime,
@@ -130,6 +140,25 @@ public record NoiseRecoilData(
 
         public static MainPitch defaults() {
             return new MainPitch(6f, 32f, 1f);
+        }
+    }
+
+    /**
+     * @param impact 每发向模型 +Z 叠加的速度增量（模型单位/秒），0 关闭后移
+     * @param omega  弹簧固有频率（rad/s）
+     * @param zeta   阻尼比，1 为临界阻尼
+     */
+    public record Back(float impact, float omega, float zeta) {
+        public Back {
+            requireRange("impact", impact);
+            if (!(omega > 0f) || !Float.isFinite(omega)) {
+                throw new IllegalArgumentException("omega must be finite and > 0: " + omega);
+            }
+            requireRange("zeta", zeta);
+        }
+
+        public static Back defaults() {
+            return new Back(12f, 28f, 1f);
         }
     }
 
