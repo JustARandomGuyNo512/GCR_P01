@@ -1,6 +1,7 @@
 package com.sheridan.gcr.client.recoil.test;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sheridan.gcr.Utils;
 import com.sheridan.gcr.client.recoil.RecoilController;
 import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.RecoilImpulse;
@@ -9,6 +10,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector3f;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -64,9 +66,104 @@ public final class DemoRecoilUpdaterMain {
 
         checkNoiseAlpha();
         checkMainPitch();
+        checkRollRecords();
 
         System.out.println();
         runAndPrint(new DemoRecoilUpdater());
+    }
+
+    private static void checkRollRecords() {
+        DemoRecoilUpdater updater = new DemoRecoilUpdater();
+        VisualRecoilMix mix = new VisualRecoilMix(
+                0f, 25f, 28f, 1.5f, 1f, 1f,
+                0f, 18f, 0.45f, 1f, 1f,
+                0f, 1f,
+                8f, 2f, 0.45f, -0.3f, 0.4f, 2);
+        updater.setVisualRecoilMix(mix);
+
+        try {
+            var recordsField = DemoRecoilUpdater.class.getDeclaredField("rollRecords");
+            recordsField.setAccessible(true);
+            Object[] records = (Object[]) recordsField.get(updater);
+            Object[] originalRecords = records.clone();
+            Object firstRecord = records[0];
+            var sizeField = firstRecord.getClass().getDeclaredField("sizeSeed");
+            var phaseField = firstRecord.getClass().getDeclaredField("phaseOffset");
+            var shotField = firstRecord.getClass().getDeclaredField("shotNanos");
+            sizeField.setAccessible(true);
+            phaseField.setAccessible(true);
+            shotField.setAccessible(true);
+            var computeRoll = DemoRecoilUpdater.class.getDeclaredMethod(
+                    "computeRoll", VisualRecoilMix.class, long.class);
+            computeRoll.setAccessible(true);
+
+            updater.onShoot();
+            float storedSize = sizeField.getFloat(records[0]);
+            float storedPhase = phaseField.getFloat(records[0]);
+            check(storedSize >= -0.25f && storedSize <= 0.25f,
+                    "roll size seed should be in [-0.25, 0.25]");
+            check(storedPhase >= (float) (mix.rollPhaseOffsetStart() * Math.PI)
+                            && storedPhase <= (float) (mix.rollPhaseOffsetEnd() * Math.PI),
+                    "roll phase offset should use the configured range: " + storedPhase);
+
+            PoseStack pose = new PoseStack();
+            shotField.setLong(firstRecord, System.nanoTime() - 250_000_000L);
+            sizeField.setFloat(firstRecord, 0.25f);
+            phaseField.setFloat(firstRecord, 0.4f);
+            updater.applyTransformPost(pose, false, 0f, null);
+            Vector3f right = pose.last().pose().transformDirection(new Vector3f(1f, 0f, 0f));
+            check(right.y > 0.01f && Math.abs(right.z) < 1e-6f,
+                    "roll alone should rotate the rendered X axis visibly around local Z");
+
+            for (int shot = 0; shot < 25; shot++) {
+                updater.onShoot();
+            }
+            check(records.length == 25 && Arrays.equals(records, originalRecords),
+                    "the 25 roll records should be reused after the cursor wraps");
+
+            // The last two slots straddle the wrap. Set known inputs to check the exact sum.
+            long now = System.nanoTime();
+            shotField.setLong(records[24], now - 20_000_000L);
+            shotField.setLong(records[0], now - 10_000_000L);
+            sizeField.setFloat(records[24], -0.25f);
+            sizeField.setFloat(records[0], 0.125f);
+            phaseField.setFloat(records[24], -0.3f);
+            phaseField.setFloat(records[0], 0.4f);
+            double expected = Utils.dampedOscillation(
+                    0.02f, -2f, 2f, 0.45f, -0.3f)
+                    + Utils.dampedOscillation(
+                    0.01f, 1f, 2f, 0.45f, 0.4f);
+            float actual = (float) computeRoll.invoke(updater, mix, now);
+            check(Math.abs(actual - expected) < 1e-6, "roll should sum the latest two records");
+
+            updater.setVisualRecoilMix(null);
+            float cleared = (float) computeRoll.invoke(updater, mix, now);
+            check(cleared == 0f, "changing mixes should clear the previous roll history");
+
+            var base = DemoRecoilUpdater.defaults();
+            var demoMix = new VisualRecoilMix(0f, 25f, 28f, 1.5f, 1f, 1f,
+                    0f, 18f, 0.45f, 1f, 1f, 0f, 1f,
+                    1000f, 2f, 0.45f, 0f, 0f, 2);
+            var reloaded = new DemoRecoilUpdater(new NoiseRecoilData(
+                    base.global(), base.local(), base.mainPitch(), base.back(),
+                    base.holdTime(), base.recoverTime(), demoMix,
+                    base.recoilHeat(), base.randHeatGlobal(), base.randHeatLocal()));
+            var equippedMix = new VisualRecoilMix(0f, 25f, 28f, 1.5f, 1f, 1f,
+                    0f, 18f, 0.45f, 1f, 1f, 0f, 1f);
+            reloaded.setVisualRecoilMix(equippedMix);
+            reloaded.onShoot();
+            Object[] reloadedRecords = (Object[]) recordsField.get(reloaded);
+            sizeField.setFloat(reloadedRecords[0], 0.025f);
+            shotField.setLong(reloadedRecords[0], System.nanoTime());
+            PoseStack reloadedPose = new PoseStack();
+            reloaded.applyTransformPost(reloadedPose, false, 0f, null);
+            Vector3f reloadedRight = reloadedPose.last().pose().transformDirection(new Vector3f(1f, 0f, 0f));
+            check(reloadedRight.y > 0.35f && Math.abs(reloadedRight.z) < 1e-6f,
+                    "an equipped legacy mix must leave the newly configured demo roll active");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("roll record verification failed", e);
+        }
+        System.out.println("roll records: damped output, random bounds, cap and reuse checks ok");
     }
 
     private static void checkMainPitch() {

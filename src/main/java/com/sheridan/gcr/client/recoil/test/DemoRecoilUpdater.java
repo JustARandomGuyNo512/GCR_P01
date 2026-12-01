@@ -1,6 +1,7 @@
 package com.sheridan.gcr.client.recoil.test;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.sheridan.gcr.Client;
 import com.sheridan.gcr.Utils;
 import com.sheridan.gcr.client.model.Bone;
@@ -18,12 +19,14 @@ import org.joml.Vector2f;
 import java.util.Locale;
 import java.util.SplittableRandom;
 
+import static com.sheridan.gcr.client.recoil.VisualRecoilMix.MAX_ROLL_RECORDS;
+
 /**
  * Demo 级 RecoilUpdater：由 {@link NoiseRecoilData} 的随机参数驱动两层噪声弹簧。
  *
  * <p>核心随机层委托给 {@link NoiseRecoilHandler}，这个类只做 {@link IRecoilUpdater}
  * 的接口适配、时间记录和视觉合成。每把枪独立提供 {@link VisualRecoilMix}，开火后按其参数
- * 叠加枪模的位移抖动、旋转抖动和 Z 轴后移。</p>
+ * 叠加枪模的位移抖动、旋转抖动和 Z 轴后移。各发的 roll 振荡在渲染时叠加。</p>
  *
  * <p>Z 轴后移还会叠加独立弹簧的位移，每发给弹簧施加固定的速度冲量。</p>
  *
@@ -59,6 +62,10 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     private volatile RecoilRanges requestedRanges;
     private final Vector2f cameraSpeed = new Vector2f();
     private final SplittableRandom random = new SplittableRandom();
+    /** 武器线程写入，渲染线程按时间顺序读取，均持有 stateLock。 */
+    private final RollRecord[] rollRecords = new RollRecord[MAX_ROLL_RECORDS];
+    private int nextRollRecord;
+    private int rollRecordCount;
 
     /** 每一发开火重新随机，供 VisualRecoilMix 的位移/旋转抖动选相位。 */
     private float randomSeed;
@@ -90,10 +97,10 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     public static NoiseRecoilData defaults() {
         return new NoiseRecoilData(
-                new NoiseRecoilData.Layer(4, 4, 1.8f, 0.7f, 11f, 1),
+                new NoiseRecoilData.Layer(3.5f, 3.5f, 1.8f, 0.7f, 11f, 1),
                 new NoiseRecoilData.Layer(1.2f, 1.2f, 13f, 0.8f, 75f, 0.7f),
-                new NoiseRecoilData.MainPitch(5f, 10f, 0.65f),
-                new NoiseRecoilData.Back(4.5f, 18f, 0.85f),
+                new NoiseRecoilData.MainPitch(3.5f, 12f, 0.65f),
+                new NoiseRecoilData.Back(6f, 18f, 0.9f),
                 0.12f, 0.35f,
                 defaultVisualRecoilMix(),
                 defaultRecoilHeat(),
@@ -104,9 +111,10 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     static VisualRecoilMix defaultVisualRecoilMix() {
         // 以旧 M4A1 的视觉参数作为 demo 的默认值。
         return new VisualRecoilMix(
-                0, 25f, 28f, 1.5f, 0.9f, 1.6f,
-                0.56f, 65f, 0.47f, 1.15f, 2.5f,
-                0.0125f, 0.35f);
+                0.25f, 25f, 28f, 1.5f, 0.9f, 1.6f,
+                0.5f, 65f, 0.47f, 1.15f, 2.5f,
+                0.0125f, 0.35f,
+                4.5f, 40, 0.2f, 0.4f, 0.6f, 3);
     }
 
     static RecoilHeatProfile defaultRandHeatGlobal() {
@@ -119,7 +127,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
 
     public static RecoilHeatProfile defaultRecoilHeat() {
-        return new RecoilHeatProfile(13f, 0.06f, 0.05f);
+        return new RecoilHeatProfile(12f, 0.06f, 0.05f);
     }
 
     public DemoRecoilUpdater(NoiseRecoilData data) {
@@ -129,6 +137,9 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
         this.data = data;
         this.handler = NoiseRecoilHandler.fromData(data);
+        for (int i = 0; i < rollRecords.length; i++) {
+            rollRecords[i] = new RollRecord();
+        }
         this.mainPitch = Spring1D.ofResponse(data.mainPitch().omega(), data.mainPitch().zeta());
         this.back = Spring1D.ofResponse(data.back().omega(), data.back().zeta());
         this.visualRecoilMix = data.visualRecoilMix();
@@ -215,7 +226,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         // 所以这里返回 velocity * dt，而不是 velocity 本身。
         cameraSpeed.set(handler.getPitchVelocity() * dt, handler.getYawVelocity() * dt);
 
-        publishSnapshot(false);
+        publishSnapshot(false, false);
     }
 
     /**
@@ -239,8 +250,11 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * <p>除了渲染插值要用的角度，还带上 target、角速度和 activity，让调试面板可以在渲染线程上
      * 安全地显示“逻辑数值”，不用跨线程直接读 handler。</p>
      */
-    private void publishSnapshot(boolean snapMainPitch) {
+    private void publishSnapshot(boolean snapMainPitch, boolean shot) {
         synchronized (stateLock) {
+            if (shot) {
+                recordRollShot(lastShootNanos);
+            }
             prevSnapshot.copyFrom(currSnapshot);
             currSnapshot.globalPitch = handler.getGlobalPitch();
             currSnapshot.globalYaw = handler.getGlobalYaw();
@@ -300,7 +314,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         randomSeed = random.nextFloat();
         randomSeed2 = random.nextFloat();
         // 把这发的相位、时间和热度一起发布给渲染线程。
-        publishSnapshot(reachedFullHeat);
+        publishSnapshot(reachedFullHeat, true);
     }
 
     @Override
@@ -323,7 +337,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     @Override
     public void applyTransformPost(PoseStack poseStack, boolean aiming,
                                    float particleTicks, IGunModel model) {
-        FrameSample frame = sampleFrame();
+        FrameSample frame;
+        float zRoll;
+        synchronized (stateLock) {
+            long now = System.nanoTime();
+            frame = sampleFrame(now);
+            VisualRecoilMix rollMix = resolveRollMix();
+            zRoll = rollMix == null ? 0f : computeRoll(rollMix, now);
+        }
 
         float globalPitch = frame.globalPitch();
         float globalYaw = frame.globalYaw();
@@ -342,7 +363,8 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         boolean hasPose = Math.abs(globalPitch) >= POSE_EPSILON_DEG
                 || Math.abs(globalYaw) >= POSE_EPSILON_DEG
                 || Math.abs(localPitch) >= POSE_EPSILON_DEG
-                || Math.abs(localYaw) >= POSE_EPSILON_DEG;
+                || Math.abs(localYaw) >= POSE_EPSILON_DEG
+                || Math.abs(zRoll) >= POSE_EPSILON_DEG;
         boolean hasShake = Math.abs(shake.x()) + Math.abs(shake.y())
                 + Math.abs(shake.rotX()) + Math.abs(shake.rotY())
                 + Math.abs(zBack) >= 1.0e-4f;
@@ -351,11 +373,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         }
 
         float pivotZ = handRotPivotZ(model);
-        poseStack.translate(shake.x(), shake.y() * 0.5f, pivotZ);
+        poseStack.translate(0, 0, pivotZ);
         applyPoseRotation(poseStack, globalPitch, globalYaw);
         poseStack.translate(0f, 0f, -pivotZ);
         applyPoseRotation(poseStack, localPitch + shake.rotX(), localYaw + shake.rotY());
-        poseStack.translate(0f, 0f, zBack);
+        if (Math.abs(zRoll) >= POSE_EPSILON_DEG) {
+            poseStack.mulPose(Axis.ZP.rotationDegrees(zRoll));
+        }
+        poseStack.translate(shake.x(), shake.y() * 0.5f, zBack);
     }
 
     /**
@@ -366,7 +391,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * lerp。视觉振荡使用 {@code backOmegaMin} 作为基础频率。</p>
      */
     private VisualShake computeVisualShake(FrameSample frame, float aimingProgress) {
-        VisualRecoilMix mix = visualRecoilMix;
+        VisualRecoilMix mix = frame.mix;
         float sinceShot = frame.sinceShot();
         if (mix == null || sinceShot >= 3f) {
             return VisualShake.ZERO;
@@ -408,30 +433,71 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         return new VisualShake(shakeX, shakeY, shakeRotX, shakeRotY, visualBackZ);
     }
 
+    /** 调用方持有 stateLock。 */
+    private void recordRollShot(long shotNanos) {
+        VisualRecoilMix mix = resolveRollMix();
+        if (mix == null || mix.maxRollRecords() == 0 || mix.rollScale() == 0f) {
+            return;
+        }
+        RollRecord record = rollRecords[nextRollRecord];
+        record.shotNanos = shotNanos;
+        record.sizeSeed = 1;//random.nextFloat() * 0.2f - 0.1f;
+        double phaseRange = (double) mix.rollPhaseOffsetEnd() - mix.rollPhaseOffsetStart();
+        record.phaseOffset = (float) ((mix.rollPhaseOffsetStart() + random.nextFloat() * phaseRange) * Math.PI);
+        nextRollRecord = (nextRollRecord + 1) % rollRecords.length;
+        rollRecordCount = Math.min(rollRecordCount + 1, mix.maxRollRecords());
+    }
+
+    /** 旧枪械定义只覆盖 XY 和位移，roll 读取 Demo 的配置。调用方持有 stateLock。 */
+    private VisualRecoilMix resolveRollMix() {
+        VisualRecoilMix mix = visualRecoilMix;
+        VisualRecoilMix fallback = data.visualRecoilMix();
+        return mix != null && !mix.hasRollOverride() && fallback != null ? fallback : mix;
+    }
+
+    /** 调用方持有 stateLock。 */
+    private float computeRoll(VisualRecoilMix mix, long nowNanos) {
+        float total = 0f;
+        int index = Math.floorMod(nextRollRecord - rollRecordCount, rollRecords.length);
+        for (int i = 0; i < rollRecordCount; i++) {
+            RollRecord record = rollRecords[index];
+            float age = (nowNanos - record.shotNanos) / 1_000_000_000f;
+            float amplitude = mix.rollScale() * record.sizeSeed;
+            total += (float) Utils.dampedOscillation(
+                    age, amplitude, mix.rollOmega(), mix.rollZeta(), record.phaseOffset);
+            index = (index + 1) % rollRecords.length;
+        }
+        return total;
+    }
+
+    private static final class RollRecord {
+        private long shotNanos;
+        private float sizeSeed;
+        private float phaseOffset;
+    }
+
     /** VisualRecoilMix 在单帧算出的附加量（模型单位 / 度）。 */
     private record VisualShake(float x, float y, float rotX, float rotY, float backZ) {
         public static final VisualShake ZERO = new VisualShake(0f, 0f, 0f, 0f, 0f);
     }
 
     /**
-     * 取当前帧的物理快照和插值系数；渲染线程只允许通过这里读状态。
+     * 取当前帧的物理快照和插值系数。调用方持有 stateLock。
      *
      * <p>两个快照都是缓存对象，物理线程在锁内原地覆写；这里同样在锁内把需要的值
      * 拷进复用的 {@link FrameSample}，渲染线程不会持有会变的快照引用。</p>
      */
-    private FrameSample sampleFrame() {
-        synchronized (stateLock) {
-            long now = System.nanoTime();
-            long ageNanos = now - lastPhysicsUpdateNanos;
-            float alpha = (float) (ageNanos / PHYSICS_TICK_NANOS);
-            if (!(alpha > 0f)) {
-                alpha = 0f;
-            } else if (alpha > 1f) {
-                alpha = 1f;
-            }
-            frameSample.fill(prevSnapshot, currSnapshot, alpha, ageNanos, now);
-            return frameSample;
+    private FrameSample sampleFrame(long now) {
+        long ageNanos = now - lastPhysicsUpdateNanos;
+        float alpha = (float) (ageNanos / PHYSICS_TICK_NANOS);
+        if (!(alpha > 0f)) {
+            alpha = 0f;
+        } else if (alpha > 1f) {
+            alpha = 1f;
         }
+        frameSample.fill(prevSnapshot, currSnapshot, alpha, ageNanos, now);
+        frameSample.mix = visualRecoilMix;
+        return frameSample;
     }
 
     /** 握把枢轴在模型 z 轴上的位置；模型缺失时退化为绕原点旋转。 */
@@ -444,8 +510,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     }
 
     /**
-     * 按旧 updater 的符号约定绕 X / Y 旋转：pitch 取负、yaw 取正（单位：度）。
-     * 这一版没有 roll，Z 轴固定为 0。
+     * 绕 X / Y 旋转（度）。继承旧 updater 的俯仰取负、偏航取正约定。
      */
     private static void applyPoseRotation(PoseStack poseStack, float pitchDeg, float yawDeg) {
         poseStack.mulPose(new Quaternionf().rotateXYZ(
@@ -505,6 +570,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      * 由渲染线程在 {@link #stateLock} 内复写并立即使用，不跨帧保存。
      */
     private static final class FrameSample {
+        private VisualRecoilMix mix;
         private float globalPitch;
         private float globalYaw;
         private float localPitch;
@@ -675,7 +741,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     @Override
     public void setVisualRecoilMix(VisualRecoilMix mix) {
-        visualRecoilMix = mix;
+        synchronized (stateLock) {
+            if (visualRecoilMix != mix) {
+                nextRollRecord = 0;
+                rollRecordCount = 0;
+            }
+            visualRecoilMix = mix;
+        }
     }
 
     @Override
@@ -771,11 +843,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
      *
      * <p>{@code logic} 是最近一次 100Hz update 后的弹簧状态，{@code render} 是本帧真正
      * 写进 poseStack 的插值角度；两者最多相差一个物理周期，属于正常现象。
-     * 所有数值都来自 {@link #sampleFrame()} 的快照，可以在渲染线程安全调用。</p>
+     * 所有数值都来自 {@link #sampleFrame(long)} 的快照，可以在渲染线程安全调用。</p>
      */
     @Override
     public String getDebugInfo() {
-        FrameSample frame = sampleFrame();
+        FrameSample frame;
+        synchronized (stateLock) {
+            frame = sampleFrame(System.nanoTime());
+        }
 
         StringBuilder sb = new StringBuilder(384);
         sb.append("RecoilDemo  angles in deg\n");

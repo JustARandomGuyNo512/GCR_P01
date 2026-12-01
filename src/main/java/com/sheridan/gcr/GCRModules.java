@@ -95,18 +95,18 @@ public final class GCRModules {
             EmptyVoxelHandler.INSTANCE
     ).addTags("barrel", "6.8x51", "mcx_spear");
 
-    public static final IModular STANAG_MAG_30R = new Mag(RL( "stanag_mag_30r"), 0.11f, 30).addTags("mag", "ar", "5.56x45");
+    public static final IModular STANAG_MAG_30R = new Mag(RL( "stanag_mag_30r"), 0.11f, 3000000).addTags("mag", "ar", "5.56x45");
     public static final IModular PMAG_40R = new Mag(RL( "pmag_40r"), 0.2f, 40).addTags("mag", "ar", "5.56x45");
     public static final IModular SUREFIRE_MAG_60R = new Mag(RL( "surefire_mag_60r"), 0.33f, 60).addTags("mag", "ar", "5.56x45");
     public static final IModular USGI_MAG_20R = new Mag(RL( "usgi_mag_20r"), 0.07f, 20).addTags("mag", "ar", "5.56x45");
-    public static final IModular PMAG_30R = new Mag(RL( "pmag_30r"), 0.16f, 30).addTags("mag", "ar", "5.56x45");
+    public static final IModular PMAG_30R = new Mag(RL( "pmag_30r"), 0.16f, 3000000).addTags("mag", "ar", "5.56x45");
 
     public static final IModular MAG_6L18 = new Mag(RL( "6l18"), 0.28f, 45).addTags("mag", "ak", "5.45x39");
-    public static final IModular MAG_6L23 = new Mag(RL( "6l23"), 0.2f, 30).addTags("mag", "ak", "5.45x39");
+    public static final IModular MAG_6L23 = new Mag(RL( "6l23"), 0.2f, 3000000).addTags("mag", "ak", "5.45x39");
     public static final IModular MAG_6L31 = new Mag(RL( "6l31"), 0.3f, 60).addTags("mag", "ak", "5.45x39");
     public static final IModular AKM_STEEL_MAG = new Mag(RL( "akm_steel_mag"), 0.33f, 3000000).addTags("mag", "ak", "7.62x39");
 
-    public static final IModular SPEAR_MAG_20R = new Mag(RL( "spear_mag_20r"), 0.20f, 20).addTags("mag", "mcx_spear", "6.8x51");
+    public static final IModular SPEAR_MAG_20R = new Mag(RL( "spear_mag_20r"), 0.20f, 2000000).addTags("mag", "mcx_spear", "6.8x51");
 
 
     public static final IModular CAR_15_HANDGUARD = new SplitARHandguard(
@@ -469,7 +469,8 @@ public final class GCRModules {
             RL( "common/pivot_maps/m4a1_main.pivot.geo.json"),
 
             new BaseProperties(850, 1.15f, 0.18f, 3.5f,
-                    0.00075f, 0.1f,
+                    //0.00075f, 0.1f,
+                    0,0,
                     1.3f, 4f,
                     30f,
                     0.005f,
@@ -486,7 +487,7 @@ public final class GCRModules {
                     )
             ),
             new DisplayData()
-                    .setTranslation(DisplayData.FIRST_PERSON, 8.174997f, -7.175875f, -24.037502f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
+                    .setTranslation(DisplayData.FIRST_PERSON, 8.174997f, -7.175875f, -25.037502f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
                     .setTranslation(DisplayData.THIRD_PERSON, 0, 1.3f, -0.1f, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.GROUND, 0, 0, 0, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.FRAME, 0, 0, 0, 0, 90, 0, 0.3f, 0.3f, 0.3f)
@@ -542,7 +543,8 @@ public final class GCRModules {
             RL( "common/pivot_maps/ak24_main.pivot.geo.json"),
 
             new BaseProperties(750, 1.15f, 0.18f, 3.5f,
-                    0.0005f, 0.08f,
+                    //0.0005f, 0.08f,
+                    0,0,
                     1.3f, 4f,
                     30f,
                     0.004f,
@@ -559,7 +561,7 @@ public final class GCRModules {
                     )
             ),
             new DisplayData()
-                    .setTranslation(DisplayData.FIRST_PERSON, 8.274998f, -7.275875f, -24.237503f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
+                    .setTranslation(DisplayData.FIRST_PERSON, 8.274998f, -7.275875f, -25.237503f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
                     .setTranslation(DisplayData.THIRD_PERSON, 0, 1.3f, -0.1f, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.GROUND, 0, 0, 0, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.FRAME, 0, 0, 0, 0, 90, 0, 0.3f, 0.3f, 0.3f)
@@ -623,7 +625,8 @@ public final class GCRModules {
             RL( "common/pivot_maps/mcx_spear_main_pivot.geo.json"),
 
             new BaseProperties(800, 1.8f, 0.19f, 2.9f,
-                    0.00055f, 0.09f,
+                    //0.00055f, 0.09f,
+                    0,0,
                     1.2f, 5f,
                     30f,
                     0.006f,
@@ -640,7 +643,7 @@ public final class GCRModules {
                     )
             ),
             new DisplayData()
-                    .setTranslation(DisplayData.FIRST_PERSON, 7.924998f, -7.25625f, -23.1f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
+                    .setTranslation(DisplayData.FIRST_PERSON, 7.924998f, -7.25625f, -23.9f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
                     .setTranslation(DisplayData.THIRD_PERSON, 0, 1.3f, -0.1f, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.GROUND, 0, 0, 0, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.FRAME, 0, 0, 0, 0, 90, 0, 0.3f, 0.3f, 0.3f)
@@ -733,7 +736,8 @@ public final class GCRModules {
             RL( "common/pivot_maps/ak74m_pivot.geo.json"),
 
             new BaseProperties(650, 2.1f, 0.2f, 3.3f,
-                    0.0003f, 0.08f,
+                    //0.0003f, 0.08f
+                    0,0,
                     1.3f, 4f,
                     30f,
                     0.004f,
@@ -748,7 +752,7 @@ public final class GCRModules {
                     )
             ),
             new DisplayData()
-                    .setTranslation(DisplayData.FIRST_PERSON, 8.137498f, -6.225f, -23.550001f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
+                    .setTranslation(DisplayData.FIRST_PERSON, 8.137498f, -6.225f, -24.550001f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
                     .setTranslation(DisplayData.THIRD_PERSON, 0, 1.3f, -0.1f, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.GROUND, 0, 0, 0, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.FRAME, 0, 0, 0, 0, 90, 0, 0.3f, 0.3f, 0.3f)
@@ -818,7 +822,7 @@ public final class GCRModules {
                     )
             ),
             new DisplayData()
-                    .setTranslation(DisplayData.FIRST_PERSON, 8.237498f, -6.225f, -23.550001f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
+                    .setTranslation(DisplayData.FIRST_PERSON, 8.237498f, -6.225f, -24.550001f, 0, 0, 0, 0.625f, 0.625f, 0.625f)
                     .setTranslation(DisplayData.THIRD_PERSON, 0, 1.3f, -0.1f, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.GROUND, 0, 0, 0, 0, 0, 0, 0.15f, 0.15f, 0.15f)
                     .setTranslation(DisplayData.FRAME, 0, 0, 0, 0, 90, 0, 0.3f, 0.3f, 0.3f)
