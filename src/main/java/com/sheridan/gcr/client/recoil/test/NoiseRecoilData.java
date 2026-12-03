@@ -128,14 +128,25 @@ public record NoiseRecoilData(
         }
     }
 
-    /** 上抬角上限（度）、弹簧固有频率（rad/s）和阻尼比。 */
-    public record MainPitch(float maxPitch, float omega, float zeta) {
+    /** 上抬角上限（度）、固有频率（rad/s）、阻尼比，以及逐发上跳和满热回弹速度相对 maxPitch × omega 的比例。 */
+    public record MainPitch(float maxPitch, float omega, float zeta, float fullHeatReboundRatio) {
         public MainPitch {
             requireRange("maxPitch", maxPitch);
             if (!(omega > 0f) || !Float.isFinite(omega)) {
                 throw new IllegalArgumentException("omega must be finite and > 0: " + omega);
             }
             requireRange("zeta", zeta);
+            if (!(fullHeatReboundRatio >= 0f && fullHeatReboundRatio <= 1f)) {
+                throw new IllegalArgumentException("fullHeatReboundRatio must be in [0, 1]: " + fullHeatReboundRatio);
+            }
+        }
+
+        public MainPitch(float maxPitch, float omega, float zeta) {
+            this(maxPitch, omega, zeta, 0f);
+        }
+
+        float fullHeatReboundSpeed() {
+            return maxPitch * fullHeatReboundRatio * omega;
         }
 
         public static MainPitch defaults() {

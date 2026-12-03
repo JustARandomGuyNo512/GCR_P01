@@ -93,14 +93,15 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     public DemoRecoilUpdater() {
         this(defaults());
+        Client.GUN_RENDER_FOV = 62.5f;
     }
 
     public static NoiseRecoilData defaults() {
         return new NoiseRecoilData(
                 new NoiseRecoilData.Layer(3.5f, 3.5f, 1.8f, 0.7f, 11f, 1),
-                new NoiseRecoilData.Layer(1.2f, 1.2f, 13f, 0.8f, 75f, 0.7f),
-                new NoiseRecoilData.MainPitch(3.5f, 12f, 0.65f),
-                new NoiseRecoilData.Back(6f, 18f, 0.9f),
+                new NoiseRecoilData.Layer(1, 1, 13f, 0.8f, 75f, 0.8f),
+                new NoiseRecoilData.MainPitch(4f, 12f, 0.65f, 0.5f),
+                new NoiseRecoilData.Back(6f, 16f, 0.9f),
                 0.12f, 0.35f,
                 defaultVisualRecoilMix(),
                 defaultRecoilHeat(),
@@ -111,10 +112,10 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
     static VisualRecoilMix defaultVisualRecoilMix() {
         // 以旧 M4A1 的视觉参数作为 demo 的默认值。
         return new VisualRecoilMix(
-                0.25f, 25f, 28f, 1.5f, 0.9f, 1.6f,
+                0f, 25f, 28f, 1.5f, 0.9f, 1.6f,
                 0.5f, 65f, 0.47f, 1.15f, 2.5f,
                 0.0125f, 0.35f,
-                4.5f, 40, 0.2f, 0.4f, 0.6f, 3);
+                5f, 40, 0.2f, 0.45f, 0.55f, 3);
     }
 
     static RecoilHeatProfile defaultRandHeatGlobal() {
@@ -216,9 +217,13 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         }
         mainPitch.updateImplicit(dt);
         float pitch = mainPitch.getPosition();
-        float boundedPitch = Math.clamp(pitch, 0f, data.mainPitch().maxPitch());
+        NoiseRecoilData.MainPitch pitchConfig = data.mainPitch();
+        float boundedPitch = Math.clamp(pitch, 0f, pitchConfig.maxPitch());
         if (pitch != boundedPitch) {
+            float reboundSpeed = lastShotAtFullHeat && pitch > boundedPitch
+                    ? Math.min(mainPitch.getVelocity(), pitchConfig.fullHeatReboundSpeed()) : 0f;
             mainPitch.reset(boundedPitch, mainPitch.getTarget());
+            mainPitch.addImpulse(-reboundSpeed);
         }
         back.update(dt);
 
@@ -299,16 +304,23 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         randHeatLocalShots = data.randHeatLocal().addShot(randHeatLocalShots);
         float heat = getRecoilHeat();
         NoiseRecoilData.MainPitch pitchConfig = data.mainPitch();
+        float kickSpeed = pitchConfig.fullHeatReboundSpeed();
         lastShotAtFullHeat = heat >= 1f;
         boolean reachedFullHeat = lastShotAtFullHeat && !continuingFullHeat;
         if (reachedFullHeat) {
             mainPitch.reset(pitchConfig.maxPitch(), pitchConfig.maxPitch());
-        } else if (!lastShotAtFullHeat) {
-            mainPitch.setTarget(0f);
-            float peak = pitchConfig.maxPitch() * Math.clamp(mainPitchProgress(heat), 0f, 1f);
-            float remainingLift = Math.max(0f, peak - mainPitch.getPosition());
-            // 以临界阻尼弹簧的解析峰值估算冲量，实际轨迹由半隐式积分推进。
-            mainPitch.addImpulse(remainingLift * pitchConfig.omega() * (float) Math.E);
+            mainPitch.addImpulse(-kickSpeed);
+        } else {
+            // 逐发补足上抬速度，满热连射时避免重复累加同一股冲量。
+            float impulse = kickSpeed > 0f ? Math.max(0f, kickSpeed - mainPitch.getVelocity()) : 0f;
+            if (!lastShotAtFullHeat) {
+                mainPitch.setTarget(0f);
+                float peak = pitchConfig.maxPitch() * Math.clamp(mainPitchProgress(heat), 0f, 1f);
+                float remainingLift = Math.max(0f, peak - mainPitch.getPosition());
+                // 以临界阻尼弹簧的解析峰值估算冲量，实际轨迹由半隐式积分推进。
+                impulse = Math.max(impulse, remainingLift * pitchConfig.omega() * (float) Math.E);
+            }
+            mainPitch.addImpulse(impulse);
         }
         // VisualRecoilMix 的相位种子；旧实现是在 applyImpulse 里随每发重置的。
         randomSeed = random.nextFloat();
@@ -373,14 +385,17 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         }
 
         float pivotZ = handRotPivotZ(model);
-        poseStack.translate(0, 0, pivotZ);
-        applyPoseRotation(poseStack, globalPitch, globalYaw);
-        poseStack.translate(0f, 0f, -pivotZ);
-        applyPoseRotation(poseStack, localPitch + shake.rotX(), localYaw + shake.rotY());
         if (Math.abs(zRoll) >= POSE_EPSILON_DEG) {
             poseStack.mulPose(Axis.ZP.rotationDegrees(zRoll));
         }
+
+        poseStack.translate(0, 0, pivotZ);
+        applyPoseRotation(poseStack, globalPitch, globalYaw);
+
+        poseStack.translate(0f, 0f, -pivotZ);
+        applyPoseRotation(poseStack, localPitch + shake.rotX(), localYaw + shake.rotY());
         poseStack.translate(shake.x(), shake.y() * 0.5f, zBack);
+
     }
 
     /**

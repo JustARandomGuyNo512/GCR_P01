@@ -197,6 +197,9 @@ public final class DemoRecoilUpdaterMain {
         check(updater.getRecoilHeat() == 1f && updater.getMainPitch() == maxPitch,
                 "main pitch must reach the limit on the shot that fills recoil heat");
         check(updater.getGunKickPitch() == -maxPitch, "main pitch should kick upward");
+        float reboundSpeed = maxPitch * data.mainPitch().fullHeatReboundRatio() * data.mainPitch().omega();
+        check(reboundSpeed > 0f && Math.abs(updater.getPitchVelocity() - reboundSpeed) < 1e-5f,
+                "the first full-heat shot should leave a small rebound velocity at the upper limit");
         PoseStack pose = new PoseStack();
         updater.applyTransformPost(pose, false, 0f, null);
         Vector3f muzzleDirection = pose.last().pose().transformDirection(new Vector3f(0f, 0f, -1f));
@@ -208,14 +211,21 @@ public final class DemoRecoilUpdaterMain {
                 "main pitch should start falling on the first update while heat is still full");
         float lowestFullHeatPitch = updater.getMainPitch();
         for (int shot = 0; shot < 8; shot++) {
-            for (int step = shot == 0 ? 1 : 0; step < 10; step++) {
+            for (int step = 1; step < 10; step++) {
                 updater.update(DT);
                 lowestFullHeatPitch = Math.min(lowestFullHeatPitch, updater.getMainPitch());
             }
             float pitchBeforeShot = updater.getMainPitch();
+            float velocityBeforeShot = updater.getPitchVelocity();
             updater.onShoot();
             check(updater.getRecoilHeat() == 1f && updater.getMainPitch() == pitchBeforeShot,
                     "holding full heat should preserve pitch across consecutive shots");
+            check(Math.abs(updater.getPitchVelocity() - Math.min(velocityBeforeShot, -reboundSpeed)) < 1e-5f,
+                    "full-heat shots should replenish upward speed without stacking velocity");
+            updater.update(DT);
+            check(updater.getMainPitch() > pitchBeforeShot && updater.getMainPitch() <= maxPitch,
+                    "each spaced full-heat shot should lift the gun on the next update");
+            lowestFullHeatPitch = Math.min(lowestFullHeatPitch, updater.getMainPitch());
         }
         float fullHeatDrop = maxPitch - lowestFullHeatPitch;
         check(fullHeatDrop < 1f, "600 RPM full-heat pitch should stay within one degree of the limit");
