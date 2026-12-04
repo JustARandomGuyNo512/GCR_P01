@@ -22,7 +22,7 @@ final class RecoilTestScreen extends Screen {
     private static final int MAX_SHOTS_PER_FRAME = 8;
 
     private final RecoilEditorScreen editor;
-    private final GpafRecoilUpdater updater;
+    private final GPAFRecoilUpdater updater;
     private final LocalPlayer player;
     private final ItemStack stack;
     private final IGun gun;
@@ -31,7 +31,7 @@ final class RecoilTestScreen extends Screen {
     private int remaining;
     private boolean automatic;
 
-    RecoilTestScreen(RecoilEditorScreen editor, GpafRecoilUpdater updater, LocalPlayer player,
+    RecoilTestScreen(RecoilEditorScreen editor, GPAFRecoilUpdater updater, LocalPlayer player,
                      ItemStack stack, IGun gun) {
         super(Component.literal(text("GPAF Test", "GPAF 测试")));
         this.editor = editor;
@@ -63,7 +63,7 @@ final class RecoilTestScreen extends Screen {
             return;
         }
         long now = System.nanoTime();
-        interval = GpafRecoilUpdater.shotInterval(stack, gun);
+        interval = GPAFRecoilUpdater.shotInterval(stack, gun);
         nextShot = now + interval;
         remaining = count - 1;
         automatic = repeat && mouseHeld();

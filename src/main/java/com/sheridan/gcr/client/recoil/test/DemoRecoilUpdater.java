@@ -93,15 +93,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
 
     public DemoRecoilUpdater() {
         this(defaults());
-        Client.GUN_RENDER_FOV = 62.5f;
     }
 
     public static NoiseRecoilData defaults() {
         return new NoiseRecoilData(
-                new NoiseRecoilData.Layer(3.5f, 3.5f, 1.8f, 0.7f, 11f, 1),
+                new NoiseRecoilData.Layer(3.5f, 3.5f, 2f, 0.7f, 11f, 1),
                 new NoiseRecoilData.Layer(1, 1, 13f, 0.8f, 75f, 0.8f),
-                new NoiseRecoilData.MainPitch(4f, 12f, 0.65f, 0.5f),
-                new NoiseRecoilData.Back(6f, 16f, 0.9f),
+                new NoiseRecoilData.MainPitch(4f, 12f, 0.65f, 0.25f),
+                new NoiseRecoilData.Back(8f, 20f, 1f),
                 0.12f, 0.35f,
                 defaultVisualRecoilMix(),
                 defaultRecoilHeat(),
@@ -361,7 +360,7 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
         float globalPitch = frame.globalPitch();
         float globalYaw = frame.globalYaw();
         // 主上抬以正数存储，合成到俯仰偏移时向上为负。
-        float localPitch = frame.localPitch() - frame.mainPitch;
+        float localPitch = frame.localPitch();
         float localYaw = frame.localYaw();
 
         float aimingProgress = Client.getAimingProgress();
@@ -389,11 +388,14 @@ public final class DemoRecoilUpdater implements IRecoilUpdater {
             poseStack.mulPose(Axis.ZP.rotationDegrees(zRoll));
         }
 
-        poseStack.translate(0, 0, pivotZ);
+        poseStack.translate(0, 0, pivotZ * 1.2f);
         applyPoseRotation(poseStack, globalPitch, globalYaw);
-
-        poseStack.translate(0f, 0f, -pivotZ);
-        applyPoseRotation(poseStack, localPitch + shake.rotX(), localYaw + shake.rotY());
+        poseStack.translate(0f, 0f, -pivotZ * 1.2f);
+        applyPoseRotation(poseStack, - frame.mainPitch, 0);
+        poseStack.translate(0, 0, pivotZ * 0.7f);
+        applyPoseRotation(poseStack, localPitch, localYaw);
+        poseStack.translate(0, 0, - pivotZ * 0.7f);
+        //applyPoseRotation(poseStack, shake.rotX(), shake.rotY());
         poseStack.translate(shake.x(), shake.y() * 0.5f, zBack);
 
     }

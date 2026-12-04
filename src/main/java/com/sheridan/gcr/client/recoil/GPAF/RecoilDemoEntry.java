@@ -49,7 +49,7 @@ public final class RecoilDemoEntry {
 
     private static void open(TitleScreen parent) {
         Minecraft client = Minecraft.getInstance();
-        RecoilPlan active = GpafRecoilUpdater.activePlan();
+        RecoilPlan active = GPAFRecoilUpdater.activePlan();
         if (active != null) {
             client.setScreen(new RecoilEditorScreen(parent, active, ""));
             return;
