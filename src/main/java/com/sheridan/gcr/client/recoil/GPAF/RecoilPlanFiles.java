@@ -9,44 +9,142 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 @OnlyIn(Dist.CLIENT)
 final class RecoilPlanFiles {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PRESET = Path.of(
             "src/main/java/com/sheridan/gcr/client/recoil/GPAF/demo-plan.json");
-    private static final String CONFIG_NAME = "gcr-gpaf-demo.json";
+    private static final Path ASSETS = Path.of("src/main/resources/assets/gcr");
+    private static final String PROJECT_FILE = "project.json";
+    private static final String LEGACY_FILE = "gcr-gpaf-demo.json";
+    private static final Pattern INVALID_NAME = Pattern.compile(
+            "[\\p{Cntrl}\\\\/:*?\"<>|]|[. ]$|^(?:CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\\.|$)",
+            Pattern.CASE_INSENSITIVE);
 
     private RecoilPlanFiles() {}
 
-    static Path savedPath() {
-        return FMLPaths.CONFIGDIR.get().resolve(CONFIG_NAME);
+    static List<String> listProjects() throws IOException {
+        Path root = projectsDirectory();
+        if (Files.notExists(root, NOFOLLOW_LINKS)) {
+            return List.of();
+        }
+        checkDirectory(root);
+        try (var directories = Files.list(root)) {
+            return directories
+                    .filter(path -> Files.isDirectory(path, NOFOLLOW_LINKS))
+                    .filter(path -> Files.isRegularFile(path.resolve(PROJECT_FILE), NOFOLLOW_LINKS))
+                    .map(path -> path.getFileName().toString())
+                    .filter(RecoilPlanFiles::validName)
+                    .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(String::compareTo))
+                    .toList();
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
 
-    static RecoilPlan load() throws IOException {
-        Path path = savedPath();
-        return Files.exists(path) ? read(path) : loadPreset();
+    static RecoilPlan load(String name) throws IOException {
+        return read(projectFile(name, false));
+    }
+
+    static void create(String name, RecoilPlan plan) throws IOException {
+        Path path = projectFile(name, true);
+        try {
+            write(path, plan, false);
+        } catch (FileAlreadyExistsException e) {
+            throw new IOException(text("A project with this name already exists · ", "已有同名工程 · ") + name, e);
+        }
+    }
+
+    static void save(String name, RecoilPlan plan) throws IOException {
+        write(projectFile(name, false), plan, true);
+    }
+
+    static void delete(String name) throws IOException {
+        Path path = projectFile(name, false);
+        Files.delete(path);
+        try {
+            Files.deleteIfExists(path.getParent());
+        } catch (DirectoryNotEmptyException ignored) {
+            // Keep any other files stored alongside the project JSON.
+        }
+    }
+
+    private static boolean validName(String name) {
+        return !name.isBlank() && !INVALID_NAME.matcher(name).find();
+    }
+
+    private static Path projectsDirectory() throws IOException {
+        return checkout().resolve(ASSETS).toRealPath().resolve("gpaf");
+    }
+
+    private static Path projectFile(String name, boolean create) throws IOException {
+        if (!validName(name)) {
+            throw new IOException(text("Enter a valid project folder name", "请输入有效的工程目录名"));
+        }
+        Path root = projectsDirectory();
+        if (create) {
+            Files.createDirectories(root);
+        }
+        checkDirectory(root);
+        Path directory = root.resolve(name);
+        if (create) {
+            Files.createDirectories(directory);
+        }
+        checkDirectory(directory);
+        Path path = directory.resolve(PROJECT_FILE);
+        if (!create && !Files.isRegularFile(path, NOFOLLOW_LINKS)) {
+            throw new IOException(text("Project file unavailable · ", "工程文件不可用 · ") + name);
+        }
+        return path;
+    }
+
+    private static void checkDirectory(Path path) throws IOException {
+        if (!Files.isDirectory(path, NOFOLLOW_LINKS) || !path.toRealPath().equals(path)) {
+            throw new IOException(text("Project directory unavailable · ", "工程目录不可用 · ") + path);
+        }
+    }
+
+    static boolean hasLegacyPlan() {
+        return Files.isRegularFile(legacyPath());
+    }
+
+    static RecoilPlan loadLegacyPlan() throws IOException {
+        return read(legacyPath());
+    }
+
+    private static Path legacyPath() {
+        return FMLPaths.CONFIGDIR.get().resolve(LEGACY_FILE);
     }
 
     static RecoilPlan loadPreset() throws IOException {
-        // The standalone dev demo keeps its authored data in the source package.
+        return read(checkout().resolve(PRESET));
+    }
+
+    private static Path checkout() throws IOException {
         Path gameDir = FMLPaths.GAMEDIR.get().toAbsolutePath();
         for (Path directory = gameDir; directory != null; directory = directory.getParent()) {
-            Path preset = directory.resolve(PRESET);
-            if (Files.isRegularFile(preset)) {
-                return read(preset);
+            if (Files.isRegularFile(directory.resolve(PRESET)) && Files.isDirectory(directory.resolve(ASSETS))) {
+                return directory;
             }
         }
-        throw new IOException(text("Cannot find the preset above the dev game directory · ", "在开发客户端目录及其上级目录中找不到预设 · ") + PRESET);
+        throw new IOException(text("Cannot find the GCR source checkout above the dev game directory.",
+                "在开发客户端目录及其上级目录中找不到 GCR 源码目录。"));
     }
 
     private static RecoilPlan read(Path path) throws IOException {
@@ -92,18 +190,20 @@ final class RecoilPlanFiles {
 
     private record LegacyPivot(Vec offset, String boneName) {}
 
-    static void save(RecoilPlan plan) throws IOException {
-        Path path = savedPath();
-        Files.createDirectories(path.getParent());
-        Path temporary = Files.createTempFile(path.getParent(), "gcr-gpaf-", ".json");
+    private static void write(Path path, RecoilPlan plan, boolean replace) throws IOException {
+        Path temporary = Files.createTempFile(path.getParent(), "gcr-gpaf-", ".tmp");
         try {
             try (var writer = Files.newBufferedWriter(temporary)) {
                 GSON.toJson(plan.definition(), writer);
             }
-            try {
-                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            if (replace) {
+                try {
+                    Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } else {
+                Files.move(temporary, path);
             }
         } finally {
             Files.deleteIfExists(temporary);

@@ -3,7 +3,6 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import com.sheridan.gcr.GCR;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -13,8 +12,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-
-import java.io.IOException;
 
 @EventBusSubscriber(modid = GCR.MODID, value = Dist.CLIENT)
 public final class RecoilDemoEntry {
@@ -48,21 +45,6 @@ public final class RecoilDemoEntry {
     }
 
     private static void open(TitleScreen parent) {
-        Minecraft client = Minecraft.getInstance();
-        RecoilPlan active = GpafRecoilUpdater.activePlan();
-        if (active != null) {
-            client.setScreen(new RecoilEditorScreen(parent, active, ""));
-            return;
-        }
-        try {
-            client.setScreen(new RecoilEditorScreen(parent, RecoilPlanFiles.load(), ""));
-        } catch (IOException e) {
-            try {
-                client.setScreen(new RecoilEditorScreen(parent, RecoilPlanFiles.loadPreset(), e.getMessage()));
-            } catch (IOException presetError) {
-                client.setScreen(new AlertScreen(() -> client.setScreen(parent),
-                        Component.literal("GPAF"), Component.literal(presetError.getMessage())));
-            }
-        }
+        Minecraft.getInstance().setScreen(new RecoilProjectsScreen(parent));
     }
 }

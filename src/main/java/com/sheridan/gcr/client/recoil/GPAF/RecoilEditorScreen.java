@@ -3,6 +3,7 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.List;
 import java.util.function.Consumer;
@@ -34,8 +36,10 @@ final class RecoilEditorScreen extends Screen {
     private enum Panel { Node, Curve, Gain, Pivot }
 
     private final Screen parent;
+    private final String projectName;
     private final List<CurveDraft> curves = new ArrayList<>();
     private final List<PivotDraft> pivots = new ArrayList<>();
+    private RecoilDefinition savedDefinition;
     private RecoilCurveGraph graph;
     private UIElement inspector;
     private Label status;
@@ -48,21 +52,29 @@ final class RecoilEditorScreen extends Screen {
     private int nodeIndex = 1;
     private int axis;
     private int dragButton = -1;
-    private String message;
+    private String message = "";
     private TextField nodeTime;
     private final TextField[] nodeValues = new TextField[3];
 
-    RecoilEditorScreen(Screen parent, RecoilPlan initialPlan, String message) {
+    RecoilEditorScreen(Screen parent, String projectName, RecoilPlan initialPlan) {
         super(Component.literal(text("GPAF Recoil Editor", "GPAF 后坐力编辑器")));
         this.parent = parent;
+        this.projectName = projectName;
         load(initialPlan);
+        savedDefinition = definition();
         axis = primaryAxis();
-        this.message = message;
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        if (savedDefinition.equals(definition())) {
+            minecraft.setScreen(parent);
+            return;
+        }
+        minecraft.setScreen(new ConfirmScreen(confirmed -> minecraft.setScreen(confirmed ? parent : this),
+                Component.literal(text("Discard unsaved changes?", "放弃未保存的修改？")),
+                Component.literal(projectName), Component.literal(text("Discard", "放弃修改")),
+                CommonComponents.GUI_CANCEL));
     }
 
     @Override
@@ -100,14 +112,14 @@ final class RecoilEditorScreen extends Screen {
         UIElement root = new UIElement().layout(l -> l.widthPercent(100).heightPercent(100)
                 .paddingAll(7).gapAll(5));
         UIElement actions = row();
-        var title = label(getTitle().getString());
-        title.layout(l -> l.flex(1.0f));
-        actions.addChildren(title, button(text("Test", "测试"), this::startTest),
+        var title = label(getTitle().getString() + " · " + projectName);
+        title.textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.HOVER_ROLL));
+        actions.addChildren(button(text("Test", "测试"), this::startTest),
                 button(text("Apply", "应用"), this::applyToWeapon),
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Save", "保存"), this::save),
                 button(text("Restore preset", "恢复预设"), this::confirmReset),
-                button(text("Close", "关闭"), this::onClose));
+                button(text("Projects", "工程列表"), this::onClose));
 
         UIElement controls = row();
         curveSelector = new Selector<>();
@@ -147,7 +159,7 @@ final class RecoilEditorScreen extends Screen {
         workspace.addChildren(left, right);
 
         status = label(message.isEmpty() ? text("Drag nodes  ·  Wheel zoom  ·  RMB pan  ·  MMB add", "拖拽节点 · 滚轮缩放 · 右键平移 · 中键插入") : message);
-        root.addChildren(actions, workspace, status);
+        root.addChildren(title, actions, workspace, status);
         rebuildInspector();
 
         ModularUI ui = new ModularUI(UI.of(root));
@@ -293,18 +305,7 @@ final class RecoilEditorScreen extends Screen {
             rebuildInspector();
         }));
         if (pivot.type == PivotType.BONE) {
-            var choices = new ArrayList<>(RecoilPivots.boneNames(RecoilPivots.heldModel()));
-            if (choices.isEmpty()) {
-                property(text("Bone", "骨骼"), new TextField().setText(pivot.boneName, false)
-                        .setTextResponder(name -> pivot.boneName = name.trim()));
-            } else {
-                if (!pivot.boneName.isEmpty() && !choices.contains(pivot.boneName)) {
-                    choices.addFirst(pivot.boneName);
-                }
-                var bones = selector(choices, pivot.boneName.isEmpty() ? null : pivot.boneName,
-                        name -> pivot.boneName = name);
-                property(text("Bone", "骨骼"), bones);
-            }
+            buildBonePicker(pivot);
         }
         inspector.addChild(label(text("Model-space offset", "模型坐标偏移")));
         for (int i = 0; i < 3; i++) {
@@ -312,6 +313,53 @@ final class RecoilEditorScreen extends Screen {
             number("XYZ".substring(i, i + 1), pivot.offset.component(i), -10f, 10f,
                     v -> pivot.offset = pivot.offset.withComponent(component, v));
         }
+    }
+
+    private void buildBonePicker(PivotDraft pivot) {
+        inspector.addChild(label(text("Bone", "骨骼")));
+        var names = RecoilPivots.boneNames(RecoilPivots.heldModel());
+        var search = new TextField();
+        search.layout(l -> l.widthPercent(100).height(17));
+        if (names.isEmpty()) {
+            search.setText(pivot.boneName, false).setTextResponder(name -> pivot.boneName = name.trim());
+            inspector.addChildren(search, label(text("Hold a gun to search its bones", "手持武器可搜索其骨骼"))
+                    .textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP)));
+            return;
+        }
+
+        var selected = new Label();
+        selected.textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP));
+        selected.setText(pivot.boneName.isEmpty() ? text("No bone selected", "尚未选择骨骼") : pivot.boneName, false);
+        search.textFieldStyle(s -> s.placeholder(Component.literal(text("Search bones", "搜索骨骼"))));
+        var results = new UIElement().layout(l -> l.widthPercent(100).gapAll(2));
+        results.setDisplay(false);
+        search.setTextResponder(value -> {
+            String query = value.strip().toLowerCase(Locale.ROOT);
+            results.clearAllChildren();
+            results.setDisplay(!query.isEmpty());
+            if (query.isEmpty()) {
+                return;
+            }
+            for (String name : names) {
+                if (name.toLowerCase(Locale.ROOT).contains(query)) {
+                    var match = new Button().setText(Component.literal(name)).setOnClick(event -> {
+                        pivot.boneName = name;
+                        selected.setText(name, false);
+                        search.setText("", false);
+                        results.clearAllChildren();
+                        results.setDisplay(false);
+                    });
+                    match.layout(l -> l.widthPercent(100).heightAuto().minHeight(17));
+                    match.text.layout(l -> l.heightAuto().flex(1).minWidth(0));
+                    match.textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP));
+                    results.addChild(match);
+                }
+            }
+            if (results.getChildren().isEmpty()) {
+                results.addChild(label(text("No matching bones", "没有匹配的骨骼")));
+            }
+        });
+        inspector.addChildren(selected, search, results);
     }
 
     private String pivotLabel(String id) {
@@ -579,10 +627,14 @@ final class RecoilEditorScreen extends Screen {
         }
     }
 
+    private RecoilDefinition definition() {
+        return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
+                curves.stream().map(CurveDraft::definition).toList());
+    }
+
     private RecoilPlan compile() {
         try {
-            RecoilPlan plan = RecoilPlan.compile(new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(), curves.stream()
-                    .map(CurveDraft::definition).toList()));
+            RecoilPlan plan = RecoilPlan.compile(definition());
             refreshCurves();
             return plan;
         } catch (IllegalArgumentException e) {
@@ -637,8 +689,9 @@ final class RecoilEditorScreen extends Screen {
         RecoilPlan plan = compile();
         if (plan != null) {
             try {
-                RecoilPlanFiles.save(plan);
-                setStatus(text("Saved ", "已保存 ") + RecoilPlanFiles.savedPath().getFileName());
+                RecoilPlanFiles.save(projectName, plan);
+                savedDefinition = plan.definition();
+                setStatus(text("Project saved · ", "已保存工程 · ") + projectName);
             } catch (IOException e) {
                 setStatus(text("Save failed — ", "保存失败 · ") + e.getMessage());
             }

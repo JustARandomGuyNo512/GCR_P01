@@ -78,13 +78,6 @@ final class GpafRecoilUpdater implements IRecoilUpdater {
         return false;
     }
 
-    static RecoilPlan activePlan() {
-        if (RecoilHandler.INSTANCE.getRecoilUpdater() instanceof GpafRecoilUpdater gpaf) {
-            return gpaf.empty.plan();
-        }
-        return null;
-    }
-
     @Override
     public void onShoot(Player player) {
         ItemStack stack = player.getMainHandItem();

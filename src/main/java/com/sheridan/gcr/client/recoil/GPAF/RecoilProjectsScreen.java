@@ -1,0 +1,149 @@
+package com.sheridan.gcr.client.recoil.GPAF;
+
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import dev.vfyjxf.taffy.style.FlexDirection;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+
+import java.io.IOException;
+
+import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
+
+@OnlyIn(Dist.CLIENT)
+final class RecoilProjectsScreen extends Screen {
+    private final Screen parent;
+    private String draftName = "";
+    private String message = "";
+    private Label status;
+
+    RecoilProjectsScreen(Screen parent) {
+        super(Component.literal(text("GPAF Projects", "GPAF 工程")));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        var root = new UIElement().layout(l -> l.widthPercent(100).heightPercent(100)
+                .paddingAll(7).gapAll(5));
+        var title = label(getTitle().getString());
+        title.layout(l -> l.flex(1));
+        var header = row().addChildren(title, button(text("Close", "关闭"), this::onClose));
+
+        var nameField = new TextField()
+                .textFieldStyle(s -> s.placeholder(Component.literal(text("Project name", "工程名称"))));
+        nameField.setText(draftName, false);
+        nameField.setTextResponder(value -> draftName = value);
+        nameField.layout(l -> l.flex(1).minWidth(0).height(17));
+        var actions = row().addChildren(nameField, button(text("New project", "新建工程"), () -> create(false)));
+        if (RecoilPlanFiles.hasLegacyPlan()) {
+            actions.addChild(button(text("Import old config", "导入旧配置"), () -> create(true)));
+        }
+
+        var rows = new UIElement().layout(l -> l.widthPercent(100).gapAll(3));
+        var projects = new ScrollerView().addScrollViewChild(rows);
+        projects.layout(l -> l.flex(1).minHeight(0).widthPercent(100));
+        status = label(message);
+        status.textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.WRAP));
+        root.addChildren(header, actions, projects, status);
+        populate(rows);
+
+        var ui = new ModularUI(UI.of(root));
+        ui.setScreenAndInit(this);
+        addRenderableWidget(ui.getWidget());
+    }
+
+    private void populate(UIElement rows) {
+        try {
+            var names = RecoilPlanFiles.listProjects();
+            if (names.isEmpty()) {
+                rows.addChild(label(text("No projects", "暂无工程")));
+            }
+            for (String name : names) {
+                var open = button(name, () -> open(name))
+                        .textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.HOVER_ROLL));
+                open.style(s -> s.tooltips(Component.literal(name)));
+                open.layout(l -> l.flex(1).minWidth(0));
+                rows.addChild(row().addChildren(open, button(text("Delete", "删除"), () -> confirmDelete(name))));
+            }
+        } catch (IOException e) {
+            setStatus(text("Could not list projects · ", "无法读取工程列表 · ") + e.getMessage());
+        }
+    }
+
+    private void create(boolean importLegacy) {
+        String name = draftName.strip();
+        try {
+            RecoilPlan plan = importLegacy ? RecoilPlanFiles.loadLegacyPlan() : RecoilPlanFiles.loadPreset();
+            RecoilPlanFiles.create(name, plan);
+            draftName = "";
+            edit(name, plan);
+        } catch (IOException e) {
+            setStatus(text("Could not create project · ", "无法新建工程 · ") + e.getMessage());
+        }
+    }
+
+    private void open(String name) {
+        try {
+            edit(name, RecoilPlanFiles.load(name));
+        } catch (IOException e) {
+            setStatus(text("Could not open project · ", "无法打开工程 · ") + name + " · " + e.getMessage());
+        }
+    }
+
+    private void edit(String name, RecoilPlan plan) {
+        message = "";
+        minecraft.setScreen(new RecoilEditorScreen(this, name, plan));
+    }
+
+    private void confirmDelete(String name) {
+        minecraft.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                try {
+                    RecoilPlanFiles.delete(name);
+                    message = text("Project deleted · ", "已删除工程 · ") + name;
+                } catch (IOException e) {
+                    message = text("Could not delete project · ", "无法删除工程 · ") + e.getMessage();
+                }
+            }
+            minecraft.setScreen(this);
+        }, Component.literal(text("Delete project?", "删除工程？")),
+                Component.literal(name), Component.literal(text("Delete", "删除")), CommonComponents.GUI_CANCEL));
+    }
+
+    private void setStatus(String message) {
+        this.message = message;
+        status.setText(Component.literal(message));
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
+    private static UIElement row() {
+        return new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW).gapAll(3));
+    }
+
+    private static Label label(String text) {
+        Label label = new Label();
+        label.setText(Component.literal(text));
+        return label;
+    }
+
+    private static Button button(String text, Runnable action) {
+        Button button = new Button().setText(Component.literal(text)).setOnClick(event -> action.run());
+        button.layout(l -> l.height(17));
+        return button;
+    }
+}
