@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "pivots": [
     {
       "id": "rear",
@@ -40,40 +40,61 @@
       "target": "TRANSLATION",
       "order": 10,
       "pivotId": "origin",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.5956786,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.06086512,
-          "value": {
-            "x": 0.0,
-            "y": -0.0034858764,
-            "z": 0.0850282
+        ]
+      },
+      "y": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.084872775,
+            "value": -0.0069518513
+          },
+          {
+            "time": 0.35181502,
+            "value": 0.005988737
+          },
+          {
+            "time": 0.5956786,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.38800406,
-          "value": {
-            "x": 0.0,
-            "y": 0.0026744155,
-            "z": -0.0039646537
+        ]
+      },
+      "z": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.06086512,
+            "value": 0.0850282
+          },
+          {
+            "time": 0.38800406,
+            "value": -0.0039646537
+          },
+          {
+            "time": 0.5956786,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.5956786,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "SMOOTH",
       "eventPolicy": "QUEUE",
       "decayPerSecond": 0.0,
@@ -104,48 +125,57 @@
       "target": "ROTATION",
       "order": 20,
       "pivotId": "rear",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.032170046,
+            "value": -0.07918224
+          },
+          {
+            "time": 0.10928318,
+            "value": 1.7890087
+          },
+          {
+            "time": 0.36510247,
+            "value": -0.2108312
+          },
+          {
+            "time": 0.49,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.032170046,
-          "value": {
-            "x": -0.07918224,
-            "y": 0.0,
-            "z": 0.0
+        ]
+      },
+      "y": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.49,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.10928318,
-          "value": {
-            "x": 1.7890087,
-            "y": 0.0,
-            "z": 0.0
+        ]
+      },
+      "z": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.49,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.36510247,
-          "value": {
-            "x": -0.2108312,
-            "y": 0.0,
-            "z": 0.0
-          }
-        },
-        {
-          "time": 0.49,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "BEZIER",
       "eventPolicy": "QUEUE",
       "decayPerSecond": 0.0,
@@ -176,48 +206,73 @@
       "target": "TRANSLATION",
       "order": 30,
       "pivotId": "origin",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.013500886,
+            "value": 0.0135526955
+          },
+          {
+            "time": 0.029705273,
+            "value": -0.009197311
+          },
+          {
+            "time": 0.053111613,
+            "value": 0.006466628
+          },
+          {
+            "time": 0.078733936,
+            "value": -0.0043489486
+          },
+          {
+            "time": 0.12236113,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.026796794,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.10592763
+        ]
+      },
+      "y": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.14433058,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.048679642,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.12665252
+        ]
+      },
+      "z": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.026796794,
+            "value": 0.10592763
+          },
+          {
+            "time": 0.048679642,
+            "value": 0.12665252
+          },
+          {
+            "time": 0.10088512,
+            "value": -0.022105636
+          },
+          {
+            "time": 0.14433058,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.10088512,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -0.022105636
-          }
-        },
-        {
-          "time": 0.14433058,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "SMOOTH",
       "eventPolicy": "SINGLE",
       "decayPerSecond": 0.0,
@@ -248,64 +303,65 @@
       "target": "ROTATION",
       "order": 15,
       "pivotId": "pivot_2",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.6680341,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.03529455,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -4.0462584
+        ]
+      },
+      "y": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.6680341,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.10686114,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 2.5595255
+        ]
+      },
+      "z": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.023385242,
+            "value": -4.499851
+          },
+          {
+            "time": 0.10900452,
+            "value": 3.7518475
+          },
+          {
+            "time": 0.19546738,
+            "value": -1.5690895
+          },
+          {
+            "time": 0.31360906,
+            "value": 0.9310162
+          },
+          {
+            "time": 0.416983,
+            "value": -0.9039238
+          },
+          {
+            "time": 0.6680341,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.19546738,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.5690895
-          }
-        },
-        {
-          "time": 0.31360906,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.9310162
-          }
-        },
-        {
-          "time": 0.416983,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -0.9039238
-          }
-        },
-        {
-          "time": 0.6680341,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "SMOOTH",
       "eventPolicy": "QUEUE",
       "decayPerSecond": 6.0,
@@ -336,56 +392,77 @@
       "target": "ROTATION",
       "order": 40,
       "pivotId": "pivot_1",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.010420774,
+            "value": 0.38403004
+          },
+          {
+            "time": 0.030299112,
+            "value": 0.47535998
+          },
+          {
+            "time": 0.061975166,
+            "value": -0.12634297
+          },
+          {
+            "time": 0.0947825,
+            "value": 0.101086415
+          },
+          {
+            "time": 0.16841725,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.008314761,
-          "value": {
-            "x": 0.34310526,
-            "y": 0.22778888,
-            "z": 0.0
+        ]
+      },
+      "y": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.008314761,
+            "value": 0.22778888
+          },
+          {
+            "time": 0.028831974,
+            "value": -0.13036764
+          },
+          {
+            "time": 0.06008127,
+            "value": 0.15783644
+          },
+          {
+            "time": 0.09480271,
+            "value": -0.07720378
+          },
+          {
+            "time": 0.16841725,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.028831974,
-          "value": {
-            "x": 0.4178628,
-            "y": -0.13036764,
-            "z": 0.0
+        ]
+      },
+      "z": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.16841725,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.06008127,
-          "value": {
-            "x": -0.06260007,
-            "y": 0.15783644,
-            "z": 0.0
-          }
-        },
-        {
-          "time": 0.09480271,
-          "value": {
-            "x": 0.052261777,
-            "y": -0.07720378,
-            "z": 0.0
-          }
-        },
-        {
-          "time": 0.16841725,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "SMOOTH",
       "eventPolicy": "SINGLE",
       "decayPerSecond": 0.0,
@@ -416,48 +493,57 @@
       "target": "TRANSLATION",
       "order": 50,
       "pivotId": "origin",
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+      "x": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.9310911,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.06386533,
-          "value": {
-            "x": 0.0,
-            "y": -0.0011903998,
-            "z": 0.0
+        ]
+      },
+      "y": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.06386533,
+            "value": -0.0011903998
+          },
+          {
+            "time": 0.29348746,
+            "value": 0.009588084
+          },
+          {
+            "time": 0.57046354,
+            "value": -0.002408132
+          },
+          {
+            "time": 0.9310911,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.29438093,
-          "value": {
-            "x": 0.0,
-            "y": 0.009554296,
-            "z": 0.0
+        ]
+      },
+      "z": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.9310911,
+            "value": 0.0
           }
-        },
-        {
-          "time": 0.57046354,
-          "value": {
-            "x": 0.0,
-            "y": -0.002408132,
-            "z": 0.0
-          }
-        },
-        {
-          "time": 0.9310911,
-          "value": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          }
-        }
-      ],
+        ]
+      },
       "interpolation": "SMOOTH",
       "eventPolicy": "QUEUE",
       "decayPerSecond": 0.0,
@@ -483,5 +569,10 @@
       },
       "ballisticGain": 0.0
     }
-  ]
+  ],
+  "visibleAxes": {
+    "x": false,
+    "y": true,
+    "z": false
+  }
 }

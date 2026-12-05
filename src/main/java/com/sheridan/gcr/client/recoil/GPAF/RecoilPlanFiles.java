@@ -16,6 +16,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,8 +158,14 @@ final class RecoilPlanFiles {
     }
 
     static RecoilPlan decode(JsonObject json) {
-        if (json != null && json.has("version") && json.get("version").getAsInt() == 1) {
-            migrateV1(json);
+        if (json != null && json.has("version")) {
+            int version = json.get("version").getAsInt();
+            if (version == 1) {
+                migrateV1(json);
+            }
+            if (version == 1 || version == 2) {
+                migrateV2(json);
+            }
         }
         return RecoilPlan.compile(GSON.fromJson(json, RecoilDefinition.class));
     }
@@ -185,10 +192,33 @@ final class RecoilPlanFiles {
             curve.addProperty("pivotId", pivotId);
         }
         json.add("pivots", pivots);
-        json.addProperty("version", VERSION);
     }
 
     private record LegacyPivot(Vec offset, String boneName) {}
+
+    private record LegacyNode(float time, Vec value, Interpolation interpolation, Vec tangentIn, Vec tangentOut) {
+        Node forAxis(int axis) {
+            return new Node(time, value.component(axis), interpolation,
+                    tangentIn == null ? null : tangentIn.component(axis),
+                    tangentOut == null ? null : tangentOut.component(axis));
+        }
+    }
+
+    private static void migrateV2(JsonObject json) {
+        for (var entry : json.getAsJsonArray("curves")) {
+            JsonObject curve = entry.getAsJsonObject();
+            var nodes = new ArrayList<LegacyNode>();
+            for (var node : curve.remove("nodes").getAsJsonArray()) {
+                nodes.add(GSON.fromJson(node, LegacyNode.class));
+            }
+            for (int axis = 0; axis < 3; axis++) {
+                int component = axis;
+                var axisNodes = nodes.stream().map(node -> node.forAxis(component)).toList();
+                curve.add(String.valueOf("xyz".charAt(axis)), GSON.toJsonTree(new AxisCurve(true, axisNodes)));
+            }
+        }
+        json.addProperty("version", VERSION);
+    }
 
     private static void write(Path path, RecoilPlan plan, boolean replace) throws IOException {
         Path temporary = Files.createTempFile(path.getParent(), "gcr-gpaf-", ".tmp");

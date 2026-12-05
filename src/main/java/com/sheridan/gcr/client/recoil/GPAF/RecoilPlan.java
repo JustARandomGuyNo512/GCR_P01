@@ -10,9 +10,9 @@ import java.util.TreeMap;
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 
 public final class RecoilPlan {
-    public static final int MAX_CURVES = 16;
+    public static final int MAX_CURVES = 24;
     public static final int MAX_PIVOTS = 32;
-    public static final int MAX_NODES = 64;
+    public static final int MAX_NODES = 96;
     public static final float MAX_TIME = 5f;
     public static final float MIN_NODE_SPACING = 0.0001f;
 
@@ -100,26 +100,8 @@ public final class RecoilPlan {
         if (curve.target() == null || curve.interpolation() == null || curve.eventPolicy() == null) {
             throw invalid(curve, "invalid target, interpolation or event policy", "变换目标、插值或事件策略无效");
         }
-        List<Node> nodes = curve.nodes();
-        if (nodes.size() < 2 || nodes.size() > MAX_NODES) {
-            throw invalid(curve, "expected 2–" + MAX_NODES + " nodes", "曲线须包含 2–" + MAX_NODES + " 个节点");
-        }
-        float previous = -1f;
-        for (Node node : nodes) {
-            if (!inRange(node.time(), 0f, MAX_TIME) || node.time() - previous < MIN_NODE_SPACING) {
-                throw invalid(curve, "node times must increase within [0, " + MAX_TIME + "] seconds",
-                        "节点时间须在 0–" + MAX_TIME + " 秒内严格递增");
-            }
-            if (!bounded(node.value(), 360f)
-                    || (node.tangentIn() != null && !bounded(node.tangentIn(), 2000f))
-                    || (node.tangentOut() != null && !bounded(node.tangentOut(), 2000f))) {
-                throw invalid(curve, "node values or tangents are outside the editable range",
-                        "节点数值或切线超出允许范围");
-            }
-            previous = node.time();
-        }
-        if (!isZero(nodes.getFirst().value()) || !isZero(nodes.getLast().value())) {
-            throw invalid(curve, "start and end at zero to avoid jumps outside the curve", "首尾节点须为零，以免姿态跳变");
+        for (int axis = 0; axis < 3; axis++) {
+            validateAxis(curve, axis);
         }
         Timing timing = curve.timing();
         if (timing == null || timing.mapping() == null ||
@@ -129,9 +111,9 @@ public final class RecoilPlan {
             throw invalid(curve, "invalid time mapping", "时间映射参数无效");
         }
         if (timing.mapping() == TimeMapping.SHOT_INTERVAL
-                && !(timing.activeEnd() > 0f && timing.activeEnd() < previous)) {
-            throw invalid(curve, "active end must be between zero and the last node for shot-interval mapping",
-                    "按射击间隔映射时，起效末点须晚于零且早于最后一个节点");
+                && !(timing.activeEnd() > 0f && timing.activeEnd() < curve.endTime())) {
+            throw invalid(curve, "active end must be between zero and the latest axis endpoint for shot-interval mapping",
+                    "按射击间隔映射时，起效末点须晚于零且早于三轴最晚的终点");
         }
         Variables variables = curve.variables();
         if (variables == null || variables.distribution() == null || !bounded(variables.gain(), 8f)
@@ -146,8 +128,31 @@ public final class RecoilPlan {
         }
     }
 
-    private static boolean isZero(Vec v) {
-        return v.x() == 0f && v.y() == 0f && v.z() == 0f;
+    private static void validateAxis(Curve curve, int axis) {
+        String prefix = "XYZ".charAt(axis) + " · ";
+        AxisCurve track = curve.axis(axis);
+        if (track == null || track.nodes().size() < 2 || track.nodes().size() > MAX_NODES) {
+            throw invalid(curve, prefix + "expected 2–" + MAX_NODES + " nodes",
+                    prefix + "此轴须包含 2–" + MAX_NODES + " 个节点");
+        }
+        List<Node> nodes = track.nodes();
+        float previous = -1f;
+        for (Node node : nodes) {
+            if (!inRange(node.time(), 0f, MAX_TIME) || node.time() - previous < MIN_NODE_SPACING) {
+                throw invalid(curve, prefix + "node times must increase within [0, " + MAX_TIME + "] seconds",
+                        prefix + "节点时间须在 0–" + MAX_TIME + " 秒内严格递增");
+            }
+            if (!inRange(node.value(), -360f, 360f) || !inRange(slope(node.tangentIn()), -2000f, 2000f)
+                    || !inRange(slope(node.tangentOut()), -2000f, 2000f)) {
+                throw invalid(curve, prefix + "node values or tangents are outside the editable range",
+                        prefix + "节点数值或切线超出允许范围");
+            }
+            previous = node.time();
+        }
+        if (nodes.getFirst().value() != 0f || nodes.getLast().value() != 0f) {
+            throw invalid(curve, prefix + "start and end at zero to avoid jumps outside the curve",
+                    prefix + "首尾节点须为零，以免姿态跳变");
+        }
     }
 
     private static boolean bounded(Vec v, float max) {
@@ -174,7 +179,7 @@ public final class RecoilPlan {
 
     /** Samples the authored curve in seconds. Used by both the runtime and the editor. */
     public static float sample(Curve curve, double seconds, int axis) {
-        List<Node> nodes = curve.nodes();
+        List<Node> nodes = curve.axis(axis).nodes();
         if (seconds < nodes.getFirst().time() || seconds > nodes.getLast().time()) {
             return 0f;
         }
@@ -192,13 +197,13 @@ public final class RecoilPlan {
         Node to = nodes.get(high);
         float duration = to.time() - from.time();
         float t = (float) ((seconds - from.time()) / duration);
-        float a = from.value().component(axis);
-        float b = to.value().component(axis);
+        float a = from.value();
+        float b = to.value();
         Interpolation interpolation = from.interpolation() == null ? curve.interpolation() : from.interpolation();
         if (interpolation == Interpolation.BEZIER) {
             float u = 1f - t;
-            float p1 = a + slope(from.tangentOut(), axis) * duration / 3f;
-            float p2 = b - slope(to.tangentIn(), axis) * duration / 3f;
+            float p1 = a + slope(from.tangentOut()) * duration / 3f;
+            float p2 = b - slope(to.tangentIn()) * duration / 3f;
             return u * u * u * a + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * b;
         }
         float weight = switch (interpolation) {
@@ -210,7 +215,7 @@ public final class RecoilPlan {
         return a + (b - a) * weight;
     }
 
-    private static float slope(Vec tangent, int axis) {
-        return tangent == null ? 0f : tangent.component(axis);
+    private static float slope(Float tangent) {
+        return tangent == null ? 0f : tangent;
     }
 }

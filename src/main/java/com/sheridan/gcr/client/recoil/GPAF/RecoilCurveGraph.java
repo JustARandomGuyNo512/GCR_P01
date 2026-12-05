@@ -25,6 +25,8 @@ final class RecoilCurveGraph extends UIElement {
     private double minValue;
     private double valueSpan;
 
+    record NodeHit(int axis, int index) {}
+
     RecoilCurveGraph(RecoilEditorScreen editor) {
         this.editor = editor;
         fit();
@@ -35,34 +37,50 @@ final class RecoilCurveGraph extends UIElement {
         if (c == null) {
             return;
         }
-        int axis = editor.axis();
         float min = 0f;
         float max = 0f;
-        for (Node node : c.nodes()) {
-            min = Math.min(min, node.value().component(axis));
-            max = Math.max(max, node.value().component(axis));
+        double endTime = .001;
+        for (int axis = 0; axis < 3; axis++) {
+            if (!editor.isAxisVisible(axis)) {
+                continue;
+            }
+            AxisCurve track = c.axis(axis);
+            endTime = Math.max(endTime, track.endTime());
+            for (Node node : track.nodes()) {
+                min = Math.min(min, node.value());
+                max = Math.max(max, node.value());
+            }
         }
-        timeSpan = c.nodes().getLast().time() * 1.14;
+        timeSpan = endTime * 1.14;
         minTime = -timeSpan * .04;
         valueSpan = Math.max(c.target() == Target.TRANSLATION ? .05 : 1, (max - min) * 1.4);
         minValue = (max + min - valueSpan) / 2;
     }
 
-    int nodeAt(double x, double y) {
-        float distance = 36f;
-        int index = -1;
-        var nodes = editor.curve().nodes();
-        for (int i = 0; i < nodes.size(); i++) {
-            Node node = nodes.get(i);
-            double dx = px(node.time()) - x;
-            double dy = py(node.value().component(editor.axis())) - y;
-            double squared = dx * dx + dy * dy;
-            if (squared <= distance) {
-                distance = (float) squared;
-                index = i;
+    static int axisColor(int axis) {
+        return AXIS_COLORS[axis];
+    }
+
+    NodeHit nodeAt(double x, double y) {
+        double distance = 36d;
+        NodeHit hit = null;
+        for (int axis = 0; axis < 3; axis++) {
+            if (!editor.isAxisVisible(axis)) {
+                continue;
+            }
+            var nodes = editor.curve().axis(axis).nodes();
+            for (int i = 0; i < nodes.size(); i++) {
+                Node node = nodes.get(i);
+                double dx = px(node.time()) - x;
+                double dy = py(node.value()) - y;
+                double squared = dx * dx + dy * dy;
+                if (squared < distance || (squared == distance && (hit == null || axis == editor.axis()))) {
+                    distance = squared;
+                    hit = new NodeHit(axis, i);
+                }
             }
         }
-        return index;
+        return hit;
     }
 
     boolean overPlot(double x, double y) {
@@ -133,31 +151,46 @@ final class RecoilCurveGraph extends UIElement {
             }
         }
         graphics.drawString(font, "ms", left + width - font.width("ms"), bottom + 2, 0xffa3b7c6, false);
-        int axis = editor.axis();
-        int color = AXIS_COLORS[axis];
         graphics.enableScissor(left, top, left + width + 1, bottom + 1);
         try {
             int zero = Math.round(py(0d));
             if (zero >= top && zero <= bottom) {
                 graphics.hLine(left, left + width, zero, 0xff677f91);
             }
-            float previous = py(RecoilPlan.sample(curve, timeAt(left), axis));
-            int step = Math.max(1, width / 150);
-            for (int x = left; x < left + width; x += step) {
-                int nextX = Math.min(x + step, left + width);
-                float next = py(RecoilPlan.sample(curve, timeAt(nextX), axis));
-                line(graphics, x, previous, nextX, next, color);
-                previous = next;
+            int activeAxis = editor.axis();
+            for (int axis = 0; axis < 3; axis++) {
+                if (editor.isAxisVisible(axis) && axis != activeAxis) {
+                    drawAxis(graphics, curve, axis);
+                }
             }
-            for (int i = 0; i < curve.nodes().size(); i++) {
-                Node node = curve.nodes().get(i);
-                int x = Math.round(px(node.time()));
-                int y = Math.round(py(node.value().component(axis)));
-                graphics.fill(x - 3, y - 3, x + 4, y + 4, 0xff0c151e);
-                graphics.fill(x - 2, y - 2, x + 3, y + 3, i == editor.nodeIndex() ? 0xfff6fafb : color);
+            if (activeAxis >= 0) {
+                drawAxis(graphics, curve, activeAxis);
             }
         } finally {
             graphics.disableScissor();
+        }
+    }
+
+    private void drawAxis(GuiGraphics graphics, Curve curve, int axis) {
+        int color = axisColor(axis);
+        var nodes = curve.axis(axis).nodes();
+        int start = Math.max(left(), Math.round(px(nodes.getFirst().time())));
+        int end = Math.min(left() + plotWidth(), Math.round(px(nodes.getLast().time())));
+        float previous = py(RecoilPlan.sample(curve, timeAt(start), axis));
+        int step = Math.max(1, plotWidth() / 150);
+        for (int x = start; x < end; x += step) {
+            int nextX = Math.min(x + step, end);
+            float next = py(RecoilPlan.sample(curve, timeAt(nextX), axis));
+            line(graphics, x, previous, nextX, next, color);
+            previous = next;
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            int x = Math.round(px(node.time()));
+            int y = Math.round(py(node.value()));
+            boolean selected = axis == editor.axis() && i == editor.nodeIndex();
+            graphics.fill(x - 3, y - 3, x + 4, y + 4, 0xff0c151e);
+            graphics.fill(x - 2, y - 2, x + 3, y + 3, selected ? 0xfff6fafb : color);
         }
     }
 

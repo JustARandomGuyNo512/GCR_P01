@@ -77,7 +77,7 @@ public final class RecoilInstance {
     private static Event newEvent(Curve curve, long now, double interval, float ads, Random random) {
         Timing timing = curve.timing();
         double active = timing.activeEnd();
-        double duration = curve.nodes().getLast().time();
+        double duration = curve.endTime();
         if (timing.mapping() == TimeMapping.SHOT_INTERVAL) {
             active = timing.activeIntervals() * interval;
             duration = active + timing.recoveryIntervals() * interval;
@@ -117,14 +117,13 @@ public final class RecoilInstance {
                     if (elapsed < 0d || elapsed >= event.durationSeconds()) {
                         continue;
                     }
-                    double time = curveTime(curve, event, elapsed);
                     float decay = curve.decayPerSecond() == 0f ? 1f
                             : (float) Math.exp(-elapsed * curve.decayPerSecond());
-                    float pitch = RecoilPlan.sample(curve, time, 0) * event.target().x() * decay;
-                    float yaw = RecoilPlan.sample(curve, time, 1) * event.target().y() * decay;
+                    float pitch = axisValue(curve, event, elapsed, 0) * decay;
+                    float yaw = axisValue(curve, event, elapsed, 1) * decay;
                     x += pitch;
                     y += yaw;
-                    z += RecoilPlan.sample(curve, time, 2) * event.target().z() * decay;
+                    z += axisValue(curve, event, elapsed, 2) * decay;
                     // Model +X lifts a muzzle facing -Z. Minecraft's positive pitch points down.
                     output.pitch -= pitch * curve.ballisticGain();
                     output.yaw -= yaw * curve.ballisticGain();
@@ -140,15 +139,21 @@ public final class RecoilInstance {
         return (now - event.startNanos()) * 1e-9;
     }
 
-    private static double curveTime(Curve curve, Event event, double elapsed) {
+    private static float axisValue(Curve curve, Event event, double elapsed, int axis) {
+        AxisCurve track = curve.axis(axis);
+        if (!track.enabled()) {
+            return 0f;
+        }
         Timing timing = curve.timing();
-        if (timing.mapping() == TimeMapping.NATIVE) {
-            return elapsed;
+        double time = elapsed;
+        if (timing.mapping() == TimeMapping.SHOT_INTERVAL) {
+            if (elapsed < event.activeSeconds()) {
+                time = elapsed / event.activeSeconds() * timing.activeEnd();
+            } else {
+                double recovery = (elapsed - event.activeSeconds()) / (event.durationSeconds() - event.activeSeconds());
+                time = timing.activeEnd() + recovery * Math.max(0d, track.endTime() - timing.activeEnd());
+            }
         }
-        if (elapsed < event.activeSeconds()) {
-            return elapsed / event.activeSeconds() * timing.activeEnd();
-        }
-        double recovery = (elapsed - event.activeSeconds()) / (event.durationSeconds() - event.activeSeconds());
-        return timing.activeEnd() + recovery * (curve.nodes().getLast().time() - timing.activeEnd());
+        return RecoilPlan.sample(curve, time, axis) * event.target().component(axis);
     }
 }
