@@ -3,8 +3,9 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import java.util.List;
 
 public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
+    public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
 
     public RecoilDefinition {
         pivots = List.copyOf(pivots);
@@ -41,6 +42,8 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     }
 
     public record Pivot(String id, String name, PivotType type, Vec offset, String boneName) {}
+
+    public record PivotWeight(String pivotId, float coefficient) {}
 
     public record Vec(float x, float y, float z) {
         public static final Vec ZERO = new Vec(0, 0, 0);
@@ -84,10 +87,11 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     // Per-axis multiplier = gain + spread * random. ADS gain multiplies those values at shot time.
     public record Variables(Vec gain, Vec spread, Distribution distribution, float adsGain) {}
 
-    public record Curve(String id, Target target, int order, String pivotId, AxisCurve x, AxisCurve y, AxisCurve z,
+    public record Curve(String id, Target target, int order, List<PivotWeight> pivotWeights, AxisCurve x, AxisCurve y, AxisCurve z,
                         Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
                         Timing timing, Variables variables, float ballisticGain, AxisVisibility visibleAxes) {
         public Curve {
+            pivotWeights = List.copyOf(pivotWeights);
             visibleAxes = visibleAxes == null ? AxisVisibility.ALL : visibleAxes;
         }
 

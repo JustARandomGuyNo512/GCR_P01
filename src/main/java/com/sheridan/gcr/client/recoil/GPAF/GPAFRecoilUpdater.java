@@ -37,7 +37,7 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
     // Test shots and resolved pivots belong to the client main/render thread.
     private ShotSnapshot testLatest;
     private IGunModel pivotModel;
-    private Vec[] pivots;
+    private Vec[][] pivots;
 
     private record ShotSnapshot(Player player, ItemStack stack, String gunId, long time, RecoilInstance instance) {
         boolean matches(Player player, ItemStack candidate) {
@@ -128,14 +128,15 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
         if (pivots == null || model != pivotModel) {
             pivotModel = model;
             IModularModel modularModel = model instanceof IModularModel modular ? modular : null;
-            pivots = empty.plan().groups().stream().map(group -> RecoilPivots.resolve(group, modularModel))
-                    .toArray(Vec[]::new);
+            pivots = empty.plan().groups().stream().map(group -> group.pivots().stream()
+                    .map(weight -> RecoilPivots.resolve(weight.pivot(), modularModel)).toArray(Vec[]::new))
+                    .toArray(Vec[][]::new);
         }
         applySample(poseStack, snapshot.instance.plan(), renderSample, renderRotation, pivots);
     }
 
     static void applySample(PoseStack poseStack, RecoilPlan plan, RecoilInstance.Sample sample,
-                            Quaternionf rotation, Vec[] pivots) {
+                            Quaternionf rotation, Vec[][] pivots) {
         // Model coordinates use +Z back and XYZ Euler angles in degrees.
         var groups = plan.groups();
         for (int i = 0; i < groups.size(); i++) {
@@ -148,14 +149,24 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
             RecoilPlan.Group group = groups.get(i);
             if (group.target() == Target.TRANSLATION) {
                 poseStack.translate(x, y, z);
-            } else if (pivots[i] != null) {
-                Vec pivot = pivots[i];
-                poseStack.translate(pivot.x(), pivot.y(), pivot.z());
-                poseStack.mulPose(rotation.rotationXYZ(
-                        (float) Math.toRadians(x), (float) Math.toRadians(y), (float) Math.toRadians(z)));
-                poseStack.translate(-pivot.x(), -pivot.y(), -pivot.z());
+            } else {
+                for (int pivotIndex = 0; pivotIndex < pivots[i].length; pivotIndex++) {
+                    Vec pivot = pivots[i][pivotIndex];
+                    if (pivot != null) {
+                        float coefficient = group.pivots().get(pivotIndex).coefficient();
+                        poseStack.translate(pivot.x(), pivot.y(), pivot.z());
+                        poseStack.mulPose(rotation.rotationXYZ(weightedRadians(x, coefficient),
+                                weightedRadians(y, coefficient), weightedRadians(z, coefficient)));
+                        poseStack.translate(-pivot.x(), -pivot.y(), -pivot.z());
+                    }
+                }
             }
         }
+    }
+
+    private static float weightedRadians(float degrees, float coefficient) {
+        // Reduce the angle in double precision so even large finite coefficients stay finite in the quaternion.
+        return (float) Math.toRadians((double) degrees * coefficient % 360d);
     }
 
     @Override

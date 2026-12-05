@@ -267,25 +267,16 @@ final class RecoilEditorScreen extends Screen {
                     curve.target = v;
                     if (v == Target.TRANSLATION) {
                         curve.ballisticGain = 0f;
-                        curve.pivotId = ORIGIN.id();
+                        curve.pivotWeights.clear();
+                    } else if (curve.pivotWeights.isEmpty()) {
+                        curve.pivotWeights.add(ORIGIN_WEIGHT);
                     }
                     curve.updateView();
                     graph.fit();
                     rebuildInspector();
                 }));
-                String pivotLabel = text("Pivot", "应用枢轴");
                 if (curve.target == Target.ROTATION) {
-                    var choices = new ArrayList<String>();
-                    choices.add(ORIGIN.id());
-                    pivots.forEach(pivot -> choices.add(pivot.id));
-                    property(pivotLabel, selector(choices, curve.pivotId, id -> curve.pivotId = id)
-                            .setCandidateUIProvider(id -> label(pivotLabel(id)))
-                            .style(style -> style.tooltips(Component.literal(text("Add or edit pivots in Manage pivots.",
-                                    "在「枢轴管理」中添加或编辑枢轴。")))));
-                } else {
-                    property(pivotLabel, label(text("Not used", "不适用"))
-                            .style(style -> style.tooltips(Component.literal(text("Pivots apply to rotation curves.",
-                                    "枢轴仅用于旋转曲线。")))));
+                    buildPivotWeights(curve);
                 }
                 number(text("Order", "执行顺序"), curve.order, -10000, 10000, value -> curve.order = Math.round(value));
                 property(text("Default", "默认插值"), option(Interpolation.values(), curve.interpolation, v -> {
@@ -321,6 +312,82 @@ final class RecoilEditorScreen extends Screen {
                 }
             }
             case Pivot -> throw new AssertionError();
+        }
+    }
+
+    private void buildPivotWeights(CurveDraft curve) {
+        List<PivotWeight> weights = curve.pivotWeights;
+        inspector.addChild(button(text("Apply pivots", "应用枢轴") + " (" + weights.size() + ")", () -> {
+            curve.pivotWeightsExpanded = !curve.pivotWeightsExpanded;
+            rebuildInspector();
+        }).style(s -> s.tooltips(Component.literal(text("Add or edit pivots in Manage pivots.",
+                "在「枢轴管理」中添加或编辑枢轴。")))));
+        if (!curve.pivotWeightsExpanded) {
+            return;
+        }
+
+        var available = new ArrayList<String>();
+        available.add(ORIGIN.id());
+        pivots.forEach(pivot -> available.add(pivot.id));
+        weights.forEach(weight -> available.remove(weight.pivotId()));
+        var coefficients = new ArrayList<TextField>();
+        for (int i = 0; i < weights.size(); i++) {
+            int index = i;
+            PivotWeight weight = weights.get(index);
+            var choices = new ArrayList<>(available);
+            choices.addFirst(weight.pivotId());
+            var pivotChoice = selector(choices, weight.pivotId(), id -> {
+                weights.set(index, new PivotWeight(id, weights.get(index).coefficient()));
+                rebuildInspector();
+            }).setCandidateUIProvider(id -> label(pivotLabel(id))
+                    .textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.HOVER_ROLL)));
+            pivotChoice.layout(l -> l.flex(1).height(17).minWidth(0));
+            var pivotRow = row().addChild(pivotChoice);
+            if (weights.size() > 1) {
+                pivotRow.addChild(button("×", () -> {
+                    weights.remove(index);
+                    rebuildInspector();
+                }).style(s -> s.tooltips(Component.literal(text("Remove pivot", "移除枢轴")))));
+            }
+            inspector.addChild(pivotRow);
+
+            var coefficient = new TextField().setTextValidator(RecoilEditorScreen::isFiniteCoefficient)
+                    .setCharValidator(c -> Character.isDigit(c) || ".+-eE".indexOf(c) >= 0)
+                    .setText(Float.toString(weight.coefficient()), false)
+                    .setTextResponder(value -> weights.set(index,
+                            new PivotWeight(weights.get(index).pivotId(), Float.parseFloat(value))));
+            coefficients.add(coefficient);
+            property(text("Coefficient", "系数"), coefficient);
+        }
+
+        if (weights.size() < RecoilPlan.MAX_PIVOTS_PER_CURVE && !available.isEmpty()) {
+            inspector.addChild(button(text("+ Pivot", "添加枢轴"), () -> {
+                weights.add(new PivotWeight(available.getFirst(), 1f));
+                rebuildInspector();
+            }));
+        }
+        inspector.addChild(button(text("Normalize", "归一化"), () -> {
+            if (coefficients.stream().anyMatch(TextField::isError)) {
+                setStatus(text("Enter valid pivot coefficients first", "请先输入有效的枢轴系数"));
+                return;
+            }
+            if (!RecoilPlan.normalizePivotWeights(weights)) {
+                setStatus(text("All pivot coefficients are zero", "枢轴系数全为零，无法归一化"));
+                return;
+            }
+            for (int i = 0; i < weights.size(); i++) {
+                coefficients.get(i).setText(Float.toString(weights.get(i).coefficient()), false);
+            }
+            setStatus(text("Pivot coefficients normalized", "已归一化枢轴系数"));
+        }).style(s -> s.tooltips(Component.literal(text("Divide each coefficient by the sum of their absolute values.",
+                "将各系数除以绝对值之和，保留正负号。")))));
+    }
+
+    private static boolean isFiniteCoefficient(String value) {
+        try {
+            return Float.isFinite(Float.parseFloat(value));
+        } catch (NumberFormatException ignored) {
+            return false;
         }
     }
 
@@ -440,7 +507,8 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         PivotDraft pivot = pivots.get(pivotIndex);
-        var users = curves.stream().filter(curve -> pivot.id.equals(curve.pivotId)).map(curve -> curve.id).toList();
+        var users = curves.stream().filter(curve -> curve.pivotWeights.stream()
+                .anyMatch(weight -> pivot.id.equals(weight.pivotId()))).map(curve -> curve.id).toList();
         if (!users.isEmpty()) {
             setStatus(text("Change the pivot on these curves first · ", "请先为这些曲线改选枢轴 · ")
                     + String.join(", ", users));
@@ -473,7 +541,7 @@ final class RecoilEditorScreen extends Screen {
         // A blank curve includes a middle node so it can be edited immediately.
         var blank = new AxisCurve(true, List.of(new Node(0f, 0f, null, null, null),
                 new Node(.1f, 0f, null, null, null), new Node(.2f, 0f, null, null, null)));
-        var curve = new Curve("curve_" + suffix, Target.ROTATION, order, ORIGIN.id(), blank, blank, blank, Interpolation.SMOOTH,
+        var curve = new Curve("curve_" + suffix, Target.ROTATION, order, List.of(ORIGIN_WEIGHT), blank, blank, blank, Interpolation.SMOOTH,
                 EventPolicy.SINGLE, 0f, new Timing(TimeMapping.NATIVE, .1f, 1f, 1f),
                 new Variables(Vec.ONE, Vec.ZERO, Distribution.UNIFORM, 1f), 0f, AxisVisibility.ALL);
         curves.add(new CurveDraft(curve));
@@ -729,9 +797,12 @@ final class RecoilEditorScreen extends Screen {
         var model = RecoilPivots.heldModel();
         if (model != null) {
             for (RecoilPlan.Group group : plan.groups()) {
-                if (group.pivot().type() == PivotType.BONE && RecoilPivots.resolve(group, model) == null) {
-                    setStatus(text("Bone absent on held gun · ", "当前枪模缺少骨骼 · ") + group.pivot().boneName());
-                    return false;
+                for (RecoilPlan.WeightedPivot weight : group.pivots()) {
+                    Pivot pivot = weight.pivot();
+                    if (pivot.type() == PivotType.BONE && RecoilPivots.resolve(pivot, model) == null) {
+                        setStatus(text("Bone absent on held gun · ", "当前枪模缺少骨骼 · ") + pivot.boneName());
+                        return false;
+                    }
                 }
             }
         }
@@ -894,7 +965,8 @@ final class RecoilEditorScreen extends Screen {
         private String id;
         private Target target;
         private int order;
-        private String pivotId;
+        private final List<PivotWeight> pivotWeights;
+        private boolean pivotWeightsExpanded;
         private final List<List<Node>> nodes;
         private final boolean[] outputEnabled;
         private AxisVisibility visibleAxes;
@@ -916,7 +988,7 @@ final class RecoilEditorScreen extends Screen {
             id = c.id();
             target = c.target();
             order = c.order();
-            pivotId = c.pivotId();
+            pivotWeights = new ArrayList<>(c.pivotWeights());
             nodes = List.of(new ArrayList<>(c.x().nodes()), new ArrayList<>(c.y().nodes()), new ArrayList<>(c.z().nodes()));
             outputEnabled = new boolean[]{c.x().enabled(), c.y().enabled(), c.z().enabled()};
             visibleAxes = c.visibleAxes();
@@ -942,7 +1014,7 @@ final class RecoilEditorScreen extends Screen {
         }
 
         private Curve definition() {
-            return new Curve(id, target, order, pivotId, axisDefinition(0), axisDefinition(1), axisDefinition(2),
+            return new Curve(id, target, order, pivotWeights, axisDefinition(0), axisDefinition(1), axisDefinition(2),
                     interpolation, policy, decay,
                     new Timing(mapping, activeEnd, activeIntervals, recoveryIntervals),
                     new Variables(gain, spread, distribution, adsGain), ballisticGain, visibleAxes);

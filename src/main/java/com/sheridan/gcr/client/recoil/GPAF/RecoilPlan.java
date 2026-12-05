@@ -12,11 +12,13 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 public final class RecoilPlan {
     public static final int MAX_CURVES = 24;
     public static final int MAX_PIVOTS = 32;
+    public static final int MAX_PIVOTS_PER_CURVE = 4;
     public static final int MAX_NODES = 96;
     public static final float MAX_TIME = 5f;
     public static final float MIN_NODE_SPACING = 0.0001f;
 
-    public record Group(int order, Target target, Pivot pivot, List<Integer> curveIndices) {}
+    public record WeightedPivot(Pivot pivot, float coefficient) {}
+    public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> curveIndices) {}
 
     private final RecoilDefinition definition;
     private final List<Group> groups;
@@ -56,32 +58,74 @@ public final class RecoilPlan {
             }
         }
         var ids = new HashSet<String>();
-        var byOrder = new TreeMap<Integer, Group>();
+        var byOrder = new TreeMap<Integer, List<Group>>();
         for (int i = 0; i < curves.size(); i++) {
             Curve curve = curves.get(i);
             validate(curve);
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
-            Pivot pivot = pivots.get(curve.pivotId());
-            if (pivot == null) {
-                throw invalid(curve, "unknown pivot " + curve.pivotId(), "找不到枢轴 " + curve.pivotId());
+            List<WeightedPivot> weights = resolvePivots(curve, pivots);
+            List<Group> groups = byOrder.computeIfAbsent(curve.order(), order -> new ArrayList<>());
+            if (!groups.isEmpty() && groups.getFirst().target() != curve.target()) {
+                throw invalid(curve, "order " + curve.order() + " already uses a different target",
+                        "顺序 " + curve.order() + " 已用于不同的变换目标");
             }
-            if (curve.target() == Target.TRANSLATION && pivot != ORIGIN) {
-                throw invalid(curve, "a custom pivot requires a rotation target", "自定义枢轴仅适用于旋转曲线");
+            // Keep different pivot sequences in curve order when they share an execution order.
+            if (groups.isEmpty() || !groups.getLast().pivots().equals(weights)) {
+                groups.add(new Group(curve.order(), curve.target(), weights, new ArrayList<>()));
             }
-            Group group = byOrder.computeIfAbsent(curve.order(), order ->
-                    new Group(order, curve.target(), pivot, new ArrayList<>()));
-            if (group.target() != curve.target() || group.pivot() != pivot) {
-                throw invalid(curve, "order " + curve.order() + " already uses a different target or pivot",
-                        "顺序 " + curve.order() + " 已用于不同的变换目标或枢轴");
-            }
-            group.curveIndices().add(i);
+            groups.getLast().curveIndices().add(i);
         }
-        return new RecoilPlan(definition, byOrder.values().stream()
-                .map(group -> new Group(group.order(), group.target(), group.pivot(),
+        return new RecoilPlan(definition, byOrder.values().stream().flatMap(List::stream)
+                .map(group -> new Group(group.order(), group.target(), group.pivots(),
                         List.copyOf(group.curveIndices())))
                 .toList());
+    }
+
+    private static List<WeightedPivot> resolvePivots(Curve curve, HashMap<String, Pivot> pivots) {
+        List<PivotWeight> weights = curve.pivotWeights();
+        if (curve.target() == Target.TRANSLATION) {
+            if (!weights.isEmpty()) {
+                throw invalid(curve, "pivot weights require a rotation target", "枢轴权重仅适用于旋转曲线");
+            }
+            return List.of();
+        }
+        if (weights.isEmpty() || weights.size() > MAX_PIVOTS_PER_CURVE) {
+            throw invalid(curve, "expected 1–" + MAX_PIVOTS_PER_CURVE + " pivots",
+                    "旋转曲线须选择 1–" + MAX_PIVOTS_PER_CURVE + " 个枢轴");
+        }
+        var selected = new HashSet<String>();
+        var resolved = new ArrayList<WeightedPivot>();
+        for (PivotWeight weight : weights) {
+            Pivot pivot = pivots.get(weight.pivotId());
+            if (pivot == null) {
+                throw invalid(curve, "unknown pivot " + weight.pivotId(), "找不到枢轴 " + weight.pivotId());
+            }
+            if (!selected.add(pivot.id())) {
+                throw invalid(curve, "duplicate pivot " + pivot.id(), "枢轴重复 · " + pivot.id());
+            }
+            if (!Float.isFinite(weight.coefficient())) {
+                throw invalid(curve, "pivot coefficients must be finite", "枢轴系数须为有限数值");
+            }
+            if (weight.coefficient() != 0f) {
+                resolved.add(new WeightedPivot(pivot, weight.coefficient()));
+            }
+        }
+        return List.copyOf(resolved);
+    }
+
+    static boolean normalizePivotWeights(List<PivotWeight> weights) {
+        double total = 0;
+        for (PivotWeight weight : weights) {
+            total += Math.abs(weight.coefficient());
+        }
+        if (total == 0) {
+            return false;
+        }
+        double divisor = total;
+        weights.replaceAll(weight -> new PivotWeight(weight.pivotId(), (float) (weight.coefficient() / divisor)));
+        return true;
     }
 
     private static void validate(Pivot pivot) {

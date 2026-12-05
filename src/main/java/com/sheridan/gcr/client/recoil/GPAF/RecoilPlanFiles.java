@@ -276,6 +276,9 @@ final class RecoilPlanFiles {
             if (version >= 1 && version <= 3) {
                 migrateV3(json);
             }
+            if (version >= 1 && version <= 4) {
+                migrateV4(json);
+            }
         }
         return RecoilPlan.compile(GSON.fromJson(json, RecoilDefinition.class));
     }
@@ -338,6 +341,16 @@ final class RecoilPlanFiles {
                     curve.add("visibleAxes", sharedVisibility.deepCopy());
                 }
             }
+        }
+    }
+
+    private static void migrateV4(JsonObject json) {
+        for (var entry : json.getAsJsonArray("curves")) {
+            JsonObject curve = entry.getAsJsonObject();
+            var pivotId = curve.remove("pivotId");
+            List<PivotWeight> weights = Target.ROTATION.name().equals(curve.get("target").getAsString())
+                    ? List.of(new PivotWeight(pivotId.getAsString(), 1f)) : List.of();
+            curve.add("pivotWeights", GSON.toJsonTree(weights));
         }
         json.addProperty("version", VERSION);
     }

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "pivots": [
     {
       "id": "rear",
@@ -39,7 +39,7 @@
       "id": "stroke",
       "target": "TRANSLATION",
       "order": 10,
-      "pivotId": "origin",
+      "pivotWeights": [],
       "x": {
         "enabled": false,
         "nodes": [
@@ -129,7 +129,12 @@
       "id": "rise",
       "target": "ROTATION",
       "order": 20,
-      "pivotId": "rear",
+      "pivotWeights": [
+        {
+          "pivotId": "rear",
+          "coefficient": 1.0
+        }
+      ],
       "x": {
         "enabled": true,
         "nodes": [
@@ -215,7 +220,7 @@
       "id": "back_kick",
       "target": "TRANSLATION",
       "order": 30,
-      "pivotId": "origin",
+      "pivotWeights": [],
       "x": {
         "enabled": true,
         "nodes": [
@@ -317,7 +322,12 @@
       "id": "roll_z",
       "target": "ROTATION",
       "order": 15,
-      "pivotId": "pivot_2",
+      "pivotWeights": [
+        {
+          "pivotId": "pivot_2",
+          "coefficient": 1.0
+        }
+      ],
       "x": {
         "enabled": false,
         "nodes": [
@@ -411,7 +421,12 @@
       "id": "roll_kick",
       "target": "ROTATION",
       "order": 40,
-      "pivotId": "pivot_1",
+      "pivotWeights": [
+        {
+          "pivotId": "pivot_1",
+          "coefficient": 1.0
+        }
+      ],
       "x": {
         "enabled": true,
         "nodes": [
@@ -517,7 +532,7 @@
       "id": "up_lift",
       "target": "TRANSLATION",
       "order": 50,
-      "pivotId": "origin",
+      "pivotWeights": [],
       "x": {
         "enabled": false,
         "nodes": [
@@ -595,6 +610,117 @@
       "ballisticGain": 0.0,
       "visibleAxes": {
         "x": false,
+        "y": true,
+        "z": false
+      }
+    },
+    {
+      "id": "shake",
+      "target": "ROTATION",
+      "order": 60,
+      "pivotWeights": [
+        {
+          "pivotId": "pivot_1",
+          "coefficient": 0.5
+        },
+        {
+          "pivotId": "origin",
+          "coefficient": 0.5
+        }
+      ],
+      "x": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.013544265,
+            "value": 0.2522416
+          },
+          {
+            "time": 0.055555012,
+            "value": -0.14173055
+          },
+          {
+            "time": 0.100926615,
+            "value": 0.14326406
+          },
+          {
+            "time": 0.21525753,
+            "value": 0.0
+          }
+        ]
+      },
+      "y": {
+        "enabled": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.014804587,
+            "value": -0.23485124
+          },
+          {
+            "time": 0.05597512,
+            "value": 0.18956423
+          },
+          {
+            "time": 0.100086406,
+            "value": -0.08595611
+          },
+          {
+            "time": 0.2188981,
+            "value": 0.0
+          }
+        ]
+      },
+      "z": {
+        "enabled": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ]
+      },
+      "interpolation": "SMOOTH",
+      "eventPolicy": "SINGLE",
+      "decayPerSecond": 0.0,
+      "timing": {
+        "mapping": "NATIVE",
+        "activeEnd": 0.1,
+        "activeIntervals": 1.0,
+        "recoveryIntervals": 1.0
+      },
+      "variables": {
+        "gain": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "spread": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "distribution": "UNIFORM",
+        "adsGain": 1.0
+      },
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": true,
         "y": true,
         "z": false
       }

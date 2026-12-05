@@ -39,8 +39,7 @@ final class RecoilPivots {
         return List.copyOf(names);
     }
 
-    static Vec resolve(RecoilPlan.Group group, IModularModel model) {
-        Pivot pivot = group.pivot();
+    static Vec resolve(Pivot pivot, IModularModel model) {
         Vec offset = pivot.offset();
         if (pivot.type() == PivotType.MODEL) {
             return offset;
