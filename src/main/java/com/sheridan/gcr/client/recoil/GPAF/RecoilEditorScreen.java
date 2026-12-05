@@ -702,7 +702,7 @@ final class RecoilEditorScreen extends Screen {
     private void applyToWeapon() {
         RecoilPlan plan = compile();
         if (plan != null && validHeldPivots(plan)) {
-            GpafRecoilUpdater.install(plan);
+            GPAFRecoilUpdater.install(plan);
             setStatus(text("GPAF active. Close the editor to fire.", "GPAF 已应用，关闭编辑器即可试射。"));
         }
     }
@@ -715,7 +715,7 @@ final class RecoilEditorScreen extends Screen {
         }
         RecoilPlan plan = compile();
         if (plan != null && validHeldPivots(plan)) {
-            var updater = GpafRecoilUpdater.install(plan);
+            var updater = GPAFRecoilUpdater.install(plan);
             minecraft.setScreen(new RecoilTestScreen(this, updater, player, player.getMainHandItem(), item.getGun()));
         }
     }
@@ -734,7 +734,7 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void restorePrevious() {
-        if (GpafRecoilUpdater.restorePrevious()) {
+        if (GPAFRecoilUpdater.restorePrevious()) {
             setStatus(text("Previous recoil restored", "已恢复旧版后坐力"));
         } else {
             setStatus(text("Previous recoil is active", "当前使用旧版后坐力"));

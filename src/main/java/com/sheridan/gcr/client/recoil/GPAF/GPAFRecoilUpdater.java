@@ -24,7 +24,7 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.Target;
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.Vec;
 
 @OnlyIn(Dist.CLIENT)
-final class GpafRecoilUpdater implements IRecoilUpdater {
+final class GPAFRecoilUpdater implements IRecoilUpdater {
     private final RecoilInstance empty;
     private final IRecoilUpdater previous;
     private final RecoilInstance.Sample renderSample = new RecoilInstance.Sample();
@@ -55,23 +55,23 @@ final class GpafRecoilUpdater implements IRecoilUpdater {
         boolean pendingYaw;
     }
 
-    private GpafRecoilUpdater(RecoilPlan plan, IRecoilUpdater previous) {
+    private GPAFRecoilUpdater(RecoilPlan plan, IRecoilUpdater previous) {
         this.empty = new RecoilInstance(plan);
         this.previous = previous;
     }
 
-    static GpafRecoilUpdater install(RecoilPlan plan) {
+    static GPAFRecoilUpdater install(RecoilPlan plan) {
         RecoilHandler handler = RecoilHandler.INSTANCE;
         IRecoilUpdater current = handler.getRecoilUpdater();
-        IRecoilUpdater previous = current instanceof GpafRecoilUpdater gpaf ? gpaf.previous : current;
-        var updater = new GpafRecoilUpdater(plan, previous);
+        IRecoilUpdater previous = current instanceof GPAFRecoilUpdater gpaf ? gpaf.previous : current;
+        var updater = new GPAFRecoilUpdater(plan, previous);
         handler.setRecoilUpdater(updater);
         return updater;
     }
 
     static boolean restorePrevious() {
         RecoilHandler handler = RecoilHandler.INSTANCE;
-        if (handler.getRecoilUpdater() instanceof GpafRecoilUpdater gpaf) {
+        if (handler.getRecoilUpdater() instanceof GPAFRecoilUpdater gpaf) {
             handler.setRecoilUpdater(gpaf.previous);
             return true;
         }
