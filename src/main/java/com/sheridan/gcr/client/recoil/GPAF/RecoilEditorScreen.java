@@ -47,7 +47,7 @@ final class RecoilEditorScreen extends Screen {
     private Label status;
     private Selector<Integer> curveSelector;
     private Selector<Panel> panelSelector;
-    private final boolean[] visibleAxes;
+    private final Toggle[] visibilityToggles = new Toggle[3];
     private Panel panel = Panel.Node;
     private int curveIndex;
     private int pivotIndex = -1;
@@ -62,8 +62,6 @@ final class RecoilEditorScreen extends Screen {
         super(Component.literal(text("GPAF Recoil Editor", "GPAF 后坐力编辑器")));
         this.parent = parent;
         this.projectName = projectName;
-        AxisVisibility visibility = initialPlan.definition().visibleAxes();
-        visibleAxes = new boolean[]{visibility.x(), visibility.y(), visibility.z()};
         load(initialPlan);
         savedDefinition = definition();
         axis = primaryAxis();
@@ -164,10 +162,12 @@ final class RecoilEditorScreen extends Screen {
         UIElement viewActions = row().addChild(fit);
         for (int i = 0; i < 3; i++) {
             int component = i;
-            var visibility = axisToggle(i, visibleAxes[i]);
+            var visibility = axisToggle(i, isAxisVisible(i));
             visibility.setOnToggleChanged(shown -> setAxisVisible(component, shown));
+            visibilityToggles[i] = visibility;
             viewActions.addChild(visibility);
         }
+        refreshVisibilityToggles();
         UIElement viewControls = row().layout(l -> l.widthPercent(100).justifyContent(AlignContent.SPACE_BETWEEN))
                 .addChildren(showLabel, viewActions);
 
@@ -475,7 +475,7 @@ final class RecoilEditorScreen extends Screen {
                 new Node(.1f, 0f, null, null, null), new Node(.2f, 0f, null, null, null)));
         var curve = new Curve("curve_" + suffix, Target.ROTATION, order, ORIGIN.id(), blank, blank, blank, Interpolation.SMOOTH,
                 EventPolicy.SINGLE, 0f, new Timing(TimeMapping.NATIVE, .1f, 1f, 1f),
-                new Variables(Vec.ONE, Vec.ZERO, Distribution.UNIFORM, 1f), 0f);
+                new Variables(Vec.ONE, Vec.ZERO, Distribution.UNIFORM, 1f), 0f, AxisVisibility.ALL);
         curves.add(new CurveDraft(curve));
         curveIndex = curves.size() - 1;
         refreshCurves();
@@ -519,24 +519,25 @@ final class RecoilEditorScreen extends Screen {
 
     private void selectCurve(int index) {
         curveIndex = index;
-        if (index < 0) {
-            rebuildInspector();
-            return;
-        }
+        refreshVisibilityToggles();
         setEditingAxis(primaryAxis());
         graph.fit();
         rebuildInspector();
+    }
+
+    private void refreshVisibilityToggles() {
+        for (int i = 0; i < visibilityToggles.length; i++) {
+            visibilityToggles[i].setOn(isAxisVisible(i), false);
+            visibilityToggles[i].setActive(curveIndex >= 0);
+        }
     }
 
     private int primaryAxis() {
         int selected = -1;
         float largest = -1f;
         for (int i = 0; i < 3; i++) {
-            if (!visibleAxes[i]) {
+            if (!isAxisVisible(i)) {
                 continue;
-            }
-            if (curves.isEmpty()) {
-                return i;
             }
             for (Node node : draft().nodes.get(i)) {
                 float value = Math.abs(node.value());
@@ -550,7 +551,12 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void setAxisVisible(int component, boolean shown) {
-        visibleAxes[component] = shown;
+        if (curveIndex < 0) {
+            return;
+        }
+        CurveDraft curve = draft();
+        curve.visibleAxes = curve.visibleAxes.withAxis(component, shown);
+        curve.updateView();
         if (shown || axis == component) {
             setEditingAxis(shown ? component : primaryAxis());
         }
@@ -575,7 +581,7 @@ final class RecoilEditorScreen extends Screen {
     }
 
     int axis() { return axis; }
-    boolean isAxisVisible(int axis) { return visibleAxes[axis]; }
+    boolean isAxisVisible(int axis) { return curveIndex >= 0 && draft().visibleAxes.isVisible(axis); }
     int nodeIndex() { return nodeIndex; }
     private CurveDraft draft() { return curves.get(curveIndex); }
     private List<Node> axisNodes() { return draft().nodes.get(axis); }
@@ -684,8 +690,7 @@ final class RecoilEditorScreen extends Screen {
 
     private RecoilDefinition definition() {
         return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
-                curves.stream().map(CurveDraft::definition).toList(),
-                new AxisVisibility(visibleAxes[0], visibleAxes[1], visibleAxes[2]));
+                curves.stream().map(CurveDraft::definition).toList());
     }
 
     private RecoilPlan compile() {
@@ -892,6 +897,7 @@ final class RecoilEditorScreen extends Screen {
         private String pivotId;
         private final List<List<Node>> nodes;
         private final boolean[] outputEnabled;
+        private AxisVisibility visibleAxes;
         private Interpolation interpolation;
         private EventPolicy policy;
         private float decay;
@@ -913,6 +919,7 @@ final class RecoilEditorScreen extends Screen {
             pivotId = c.pivotId();
             nodes = List.of(new ArrayList<>(c.x().nodes()), new ArrayList<>(c.y().nodes()), new ArrayList<>(c.z().nodes()));
             outputEnabled = new boolean[]{c.x().enabled(), c.y().enabled(), c.z().enabled()};
+            visibleAxes = c.visibleAxes();
             interpolation = c.interpolation();
             policy = c.eventPolicy();
             decay = c.decayPerSecond();
@@ -938,7 +945,7 @@ final class RecoilEditorScreen extends Screen {
             return new Curve(id, target, order, pivotId, axisDefinition(0), axisDefinition(1), axisDefinition(2),
                     interpolation, policy, decay,
                     new Timing(mapping, activeEnd, activeIntervals, recoveryIntervals),
-                    new Variables(gain, spread, distribution, adsGain), ballisticGain);
+                    new Variables(gain, spread, distribution, adsGain), ballisticGain, visibleAxes);
         }
 
         private AxisCurve axisDefinition(int axis) {

@@ -2,18 +2,13 @@ package com.sheridan.gcr.client.recoil.GPAF;
 
 import java.util.List;
 
-public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AxisVisibility visibleAxes) {
-    public static final int VERSION = 3;
+public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
+    public static final int VERSION = 4;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
 
     public RecoilDefinition {
         pivots = List.copyOf(pivots);
         curves = List.copyOf(curves);
-        visibleAxes = visibleAxes == null ? AxisVisibility.ALL : visibleAxes;
-    }
-
-    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-        this(version, pivots, curves, AxisVisibility.ALL);
     }
 
     public enum Target { ROTATION, TRANSLATION }
@@ -25,6 +20,24 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
 
     public record AxisVisibility(boolean x, boolean y, boolean z) {
         public static final AxisVisibility ALL = new AxisVisibility(true, true, true);
+
+        public boolean isVisible(int axis) {
+            return switch (axis) {
+                case 0 -> x;
+                case 1 -> y;
+                case 2 -> z;
+                default -> throw new IllegalArgumentException("Invalid axis " + axis);
+            };
+        }
+
+        public AxisVisibility withAxis(int axis, boolean shown) {
+            return switch (axis) {
+                case 0 -> new AxisVisibility(shown, y, z);
+                case 1 -> new AxisVisibility(x, shown, z);
+                case 2 -> new AxisVisibility(x, y, shown);
+                default -> throw new IllegalArgumentException("Invalid axis " + axis);
+            };
+        }
     }
 
     public record Pivot(String id, String name, PivotType type, Vec offset, String boneName) {}
@@ -73,7 +86,11 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
 
     public record Curve(String id, Target target, int order, String pivotId, AxisCurve x, AxisCurve y, AxisCurve z,
                         Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
-                        Timing timing, Variables variables, float ballisticGain) {
+                        Timing timing, Variables variables, float ballisticGain, AxisVisibility visibleAxes) {
+        public Curve {
+            visibleAxes = visibleAxes == null ? AxisVisibility.ALL : visibleAxes;
+        }
+
         public AxisCurve axis(int axis) {
             return switch (axis) {
                 case 0 -> x;

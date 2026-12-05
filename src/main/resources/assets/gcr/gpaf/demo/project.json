@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "pivots": [
     {
       "id": "rear",
@@ -118,7 +118,12 @@
         "distribution": "UNIFORM",
         "adsGain": 0.75
       },
-      "ballisticGain": 0.0
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": false,
+        "y": true,
+        "z": true
+      }
     },
     {
       "id": "rise",
@@ -199,7 +204,12 @@
         "distribution": "UNIFORM",
         "adsGain": 0.55
       },
-      "ballisticGain": 0.6
+      "ballisticGain": 0.6,
+      "visibleAxes": {
+        "x": true,
+        "y": false,
+        "z": false
+      }
     },
     {
       "id": "back_kick",
@@ -296,7 +306,12 @@
         "distribution": "UNIFORM",
         "adsGain": 1.0
       },
-      "ballisticGain": 0.0
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": true,
+        "y": false,
+        "z": true
+      }
     },
     {
       "id": "roll_z",
@@ -337,20 +352,20 @@
             "value": 0.0
           },
           {
-            "time": 0.023385242,
-            "value": -4.499851
+            "time": 0.026430195,
+            "value": -5.211277
           },
           {
-            "time": 0.10900452,
-            "value": 3.7518475
+            "time": 0.11377227,
+            "value": 4.770585
           },
           {
-            "time": 0.19546738,
-            "value": -1.5690895
+            "time": 0.20111436,
+            "value": -2.9614792
           },
           {
-            "time": 0.31360906,
-            "value": 0.9310162
+            "time": 0.31730336,
+            "value": 1.615696
           },
           {
             "time": 0.416983,
@@ -385,7 +400,12 @@
         "distribution": "UNIFORM",
         "adsGain": 1.0
       },
-      "ballisticGain": 0.0
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": false,
+        "y": false,
+        "z": true
+      }
     },
     {
       "id": "roll_kick",
@@ -486,7 +506,12 @@
         "distribution": "UNIFORM",
         "adsGain": 1.0
       },
-      "ballisticGain": 0.0
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": true,
+        "y": true,
+        "z": false
+      }
     },
     {
       "id": "up_lift",
@@ -567,12 +592,12 @@
         "distribution": "UNIFORM",
         "adsGain": 1.0
       },
-      "ballisticGain": 0.0
+      "ballisticGain": 0.0,
+      "visibleAxes": {
+        "x": false,
+        "y": true,
+        "z": false
+      }
     }
-  ],
-  "visibleAxes": {
-    "x": false,
-    "y": true,
-    "z": false
-  }
+  ]
 }

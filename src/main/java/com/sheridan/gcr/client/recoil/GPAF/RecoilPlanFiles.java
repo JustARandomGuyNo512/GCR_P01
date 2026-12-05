@@ -13,9 +13,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -76,6 +79,106 @@ final class RecoilPlanFiles {
         write(projectFile(name, false), plan, true);
     }
 
+    static void rename(String name, String newName) throws IOException {
+        requireValidName(newName);
+        Path source = projectFile(name, false).getParent();
+        if (name.equals(newName)) {
+            return;
+        }
+        Path target = source.resolveSibling(newName);
+        try {
+            if (name.equalsIgnoreCase(newName) && Files.exists(target, NOFOLLOW_LINKS)
+                    && target.toRealPath().toString().equals(source.toString())) {
+                renameCase(source, target);
+            } else {
+                Files.move(source, target);
+            }
+        } catch (FileAlreadyExistsException | DirectoryNotEmptyException e) {
+            throw new IOException(text("A folder with this name already exists · ", "已有同名目录 · ") + newName, e);
+        }
+    }
+
+    private static void renameCase(Path source, Path target) throws IOException {
+        // On case-insensitive file systems a direct move may treat both paths as the same name.
+        Path temporary = Files.createTempDirectory(source.getParent().getParent(), ".gpaf-rename-");
+        Path staged = temporary.resolve("project");
+        try {
+            Files.move(source, staged);
+            try {
+                Files.move(staged, target);
+            } catch (IOException e) {
+                try {
+                    Files.move(staged, source);
+                } catch (IOException restoreError) {
+                    e.addSuppressed(restoreError);
+                    throw new IOException(text("Project can be recovered from · ", "可从以下目录恢复工程 · ") + staged, e);
+                }
+                throw e;
+            }
+        } finally {
+            if (Files.notExists(staged, NOFOLLOW_LINKS)) {
+                Files.deleteIfExists(temporary);
+            }
+        }
+    }
+
+    static String backup(String name) throws IOException {
+        Path source = projectFile(name, false).getParent();
+        Path root = source.getParent();
+        Path staged = Files.createTempDirectory(root.getParent(), ".gpaf-backup-");
+        var created = new ArrayList<Path>();
+        created.add(staged);
+        try {
+            Files.walkFileTree(source, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) throws IOException {
+                    if (attributes.isOther()) {
+                        throw unsupportedBackupEntry(source.relativize(directory));
+                    }
+                    if (!source.equals(directory)) {
+                        Path copy = staged.resolve(source.relativize(directory));
+                        Files.createDirectory(copy);
+                        created.add(copy);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                    if (!attributes.isRegularFile()) {
+                        throw unsupportedBackupEntry(source.relativize(file));
+                    }
+                    Path copy = staged.resolve(source.relativize(file));
+                    created.add(copy);
+                    Files.copy(file, copy, NOFOLLOW_LINKS);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+            for (int index = 1; ; index++) {
+                String backupName = name + "备份[" + index + "]";
+                try {
+                    Files.move(staged, root.resolve(backupName));
+                    return backupName;
+                } catch (FileAlreadyExistsException | DirectoryNotEmptyException ignored) {
+                    // Try the next index if another file or project already has this name.
+                }
+            }
+        } catch (IOException e) {
+            for (Path copy : created.reversed()) {
+                try {
+                    Files.deleteIfExists(copy);
+                } catch (IOException cleanupError) {
+                    e.addSuppressed(cleanupError);
+                }
+            }
+            throw e;
+        }
+    }
+
+    private static IOException unsupportedBackupEntry(Path path) {
+        return new IOException(text("Cannot copy project entry · ", "无法复制工程中的路径 · ") + path);
+    }
+
     static void delete(String name) throws IOException {
         Path path = projectFile(name, false);
         Files.delete(path);
@@ -90,14 +193,18 @@ final class RecoilPlanFiles {
         return !name.isBlank() && !INVALID_NAME.matcher(name).find();
     }
 
+    private static void requireValidName(String name) throws IOException {
+        if (!validName(name)) {
+            throw new IOException(text("Enter a valid project folder name", "请输入有效的工程目录名"));
+        }
+    }
+
     private static Path projectsDirectory() throws IOException {
         return checkout().resolve(ASSETS).toRealPath().resolve("gpaf");
     }
 
     private static Path projectFile(String name, boolean create) throws IOException {
-        if (!validName(name)) {
-            throw new IOException(text("Enter a valid project folder name", "请输入有效的工程目录名"));
-        }
+        requireValidName(name);
         Path root = projectsDirectory();
         if (create) {
             Files.createDirectories(root);
@@ -166,6 +273,9 @@ final class RecoilPlanFiles {
             if (version == 1 || version == 2) {
                 migrateV2(json);
             }
+            if (version >= 1 && version <= 3) {
+                migrateV3(json);
+            }
         }
         return RecoilPlan.compile(GSON.fromJson(json, RecoilDefinition.class));
     }
@@ -215,6 +325,18 @@ final class RecoilPlanFiles {
                 int component = axis;
                 var axisNodes = nodes.stream().map(node -> node.forAxis(component)).toList();
                 curve.add(String.valueOf("xyz".charAt(axis)), GSON.toJsonTree(new AxisCurve(true, axisNodes)));
+            }
+        }
+    }
+
+    private static void migrateV3(JsonObject json) {
+        var sharedVisibility = json.remove("visibleAxes");
+        if (sharedVisibility != null && !sharedVisibility.isJsonNull()) {
+            for (var entry : json.getAsJsonArray("curves")) {
+                JsonObject curve = entry.getAsJsonObject();
+                if (!curve.has("visibleAxes") || curve.get("visibleAxes").isJsonNull()) {
+                    curve.add("visibleAxes", sharedVisibility.deepCopy());
+                }
             }
         }
         json.addProperty("version", VERSION);
