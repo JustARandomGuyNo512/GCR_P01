@@ -18,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
@@ -144,7 +145,8 @@ final class RecoilProjectsScreen extends Screen {
     private void create(boolean importLegacy) {
         String name = draftName.strip();
         try {
-            RecoilPlan plan = importLegacy ? RecoilPlanFiles.loadLegacyPlan() : RecoilPlanFiles.loadPreset();
+            RecoilPlan plan = importLegacy ? RecoilPlanFiles.loadLegacyPlan()
+                    : RecoilPlan.compile(new RecoilDefinition(RecoilDefinition.VERSION, List.of(), List.of()));
             RecoilPlanFiles.create(name, plan);
             draftName = "";
             edit(name, plan);

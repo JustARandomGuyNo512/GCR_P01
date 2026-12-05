@@ -32,8 +32,6 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 @OnlyIn(Dist.CLIENT)
 final class RecoilPlanFiles {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path PRESET = Path.of(
-            "src/main/java/com/sheridan/gcr/client/recoil/GPAF/demo-plan.json");
     private static final Path ASSETS = Path.of("src/main/resources/assets/gcr");
     private static final String PROJECT_FILE = "project.json";
     private static final String LEGACY_FILE = "gcr-gpaf-demo.json";
@@ -200,7 +198,15 @@ final class RecoilPlanFiles {
     }
 
     private static Path projectsDirectory() throws IOException {
-        return checkout().resolve(ASSETS).toRealPath().resolve("gpaf");
+        Path gameDir = FMLPaths.GAMEDIR.get().toAbsolutePath();
+        for (Path directory = gameDir; directory != null; directory = directory.getParent()) {
+            Path assets = directory.resolve(ASSETS);
+            if (Files.isDirectory(assets)) {
+                return assets.toRealPath().resolve("gpaf");
+            }
+        }
+        throw new IOException(text("Cannot find the GCR source checkout above the dev game directory.",
+                "在开发客户端目录及其上级目录中找不到 GCR 源码目录。"));
     }
 
     private static Path projectFile(String name, boolean create) throws IOException {
@@ -238,21 +244,6 @@ final class RecoilPlanFiles {
 
     private static Path legacyPath() {
         return FMLPaths.CONFIGDIR.get().resolve(LEGACY_FILE);
-    }
-
-    static RecoilPlan loadPreset() throws IOException {
-        return read(checkout().resolve(PRESET));
-    }
-
-    private static Path checkout() throws IOException {
-        Path gameDir = FMLPaths.GAMEDIR.get().toAbsolutePath();
-        for (Path directory = gameDir; directory != null; directory = directory.getParent()) {
-            if (Files.isRegularFile(directory.resolve(PRESET)) && Files.isDirectory(directory.resolve(ASSETS))) {
-                return directory;
-            }
-        }
-        throw new IOException(text("Cannot find the GCR source checkout above the dev game directory.",
-                "在开发客户端目录及其上级目录中找不到 GCR 源码目录。"));
     }
 
     private static RecoilPlan read(Path path) throws IOException {

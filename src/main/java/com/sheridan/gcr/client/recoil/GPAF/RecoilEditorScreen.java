@@ -62,7 +62,10 @@ final class RecoilEditorScreen extends Screen {
         super(Component.literal(text("GPAF Recoil Editor", "GPAF 后坐力编辑器")));
         this.parent = parent;
         this.projectName = projectName;
-        load(initialPlan);
+        initialPlan.definition().curves().forEach(curve -> curves.add(new CurveDraft(curve)));
+        initialPlan.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
+        curveIndex = curves.isEmpty() ? -1 : 0;
+        pivotIndex = pivots.isEmpty() ? -1 : 0;
         savedDefinition = definition();
         axis = primaryAxis();
     }
@@ -140,7 +143,6 @@ final class RecoilEditorScreen extends Screen {
                 button(text("Apply", "应用"), this::applyToWeapon),
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Save", "保存"), this::save),
-                button(text("Restore preset", "恢复预设"), this::confirmReset),
                 button(text("Projects", "工程列表"), this::onClose));
 
         UIElement controls = row();
@@ -831,40 +833,6 @@ final class RecoilEditorScreen extends Screen {
             setStatus(text("Save failed — ", "保存失败 · ") + e.getMessage());
             return false;
         }
-    }
-
-    private void confirmReset() {
-        minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            minecraft.setScreen(this);
-            if (confirmed) {
-                reset();
-            }
-        }, Component.literal(text("Restore the built-in preset?", "恢复内置预设？")),
-                Component.literal(text(
-                        "This replaces the curves and pivots in the editor. Save your current work first to keep a copy. "
-                                + "The saved JSON and the plan applied to your weapon are kept until you save or apply again.",
-                        "此操作会替换编辑器中的曲线和枢轴，未保存的修改将丢失。已保存的方案和武器上已应用的方案会保留。")),
-                Component.literal(text("Restore preset", "确认恢复")), CommonComponents.GUI_CANCEL));
-    }
-
-    private void reset() {
-        try {
-            load(RecoilPlanFiles.loadPreset());
-            refreshCurves();
-            selectCurve(curveIndex);
-            setStatus(text("Preset loaded", "已载入预设"));
-        } catch (IOException e) {
-            setStatus(e.getMessage());
-        }
-    }
-
-    private void load(RecoilPlan plan) {
-        curves.clear();
-        plan.definition().curves().forEach(curve -> curves.add(new CurveDraft(curve)));
-        curveIndex = curves.isEmpty() ? -1 : 0;
-        pivots.clear();
-        plan.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
-        pivotIndex = pivots.isEmpty() ? -1 : 0;
     }
 
     private void setStatus(String message) {
