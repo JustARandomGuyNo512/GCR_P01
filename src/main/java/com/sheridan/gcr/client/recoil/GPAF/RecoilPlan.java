@@ -16,6 +16,8 @@ public final class RecoilPlan {
     public static final int MAX_NODES = 96;
     public static final float MAX_TIME = 5f;
     public static final float MIN_NODE_SPACING = 0.0001f;
+    static final float MAX_NODE_VALUE = 360f;
+    static final float MAX_NODE_SLOPE = 2000f;
 
     public record WeightedPivot(Pivot pivot, float coefficient) {}
     public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> axisIndices) {}
@@ -194,8 +196,9 @@ public final class RecoilPlan {
                 throw invalidAxis(curve, axis, "node times must increase within [0, " + MAX_TIME + "] seconds",
                         "节点时间须在 0–" + MAX_TIME + " 秒内严格递增");
             }
-            if (!inRange(node.value(), -360f, 360f) || !inRange(slope(node.tangentIn()), -2000f, 2000f)
-                    || !inRange(slope(node.tangentOut()), -2000f, 2000f)) {
+            if (!inRange(node.value(), -MAX_NODE_VALUE, MAX_NODE_VALUE)
+                    || !inRange(slope(node.tangentIn()), -MAX_NODE_SLOPE, MAX_NODE_SLOPE)
+                    || !inRange(slope(node.tangentOut()), -MAX_NODE_SLOPE, MAX_NODE_SLOPE)) {
                 throw invalidAxis(curve, axis, "node values or tangents are outside the editable range",
                         "节点数值或切线超出允许范围");
             }

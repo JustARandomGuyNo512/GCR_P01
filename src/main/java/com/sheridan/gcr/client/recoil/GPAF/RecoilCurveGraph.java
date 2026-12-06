@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
+import java.util.BitSet;
 import java.util.Locale;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
@@ -27,6 +28,17 @@ final class RecoilCurveGraph extends UIElement {
     private double valueSpan;
 
     record NodeHit(Axis axis, int index) {}
+
+    record SelectionBox(double startX, double startY, double endX, double endY, boolean allAxes) {
+        double left() { return Math.min(startX, endX); }
+        double right() { return Math.max(startX, endX); }
+        double top() { return Math.min(startY, endY); }
+        double bottom() { return Math.max(startY, endY); }
+
+        boolean isDrag() {
+            return Math.abs(endX - startX) >= 3 || Math.abs(endY - startY) >= 3;
+        }
+    }
 
     RecoilCurveGraph(RecoilEditorScreen editor) {
         this.editor = editor;
@@ -92,6 +104,20 @@ final class RecoilCurveGraph extends UIElement {
             }
         }
         return hit;
+    }
+
+    BitSet nodesIn(Axis axis, SelectionBox box) {
+        var hits = new BitSet();
+        var nodes = editor.axisNodes(axis);
+        for (int i = 0; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            int x = Math.round(px(node.time()));
+            int y = Math.round(py(node.value()));
+            if (overPlot(x, y) && x >= box.left() && x <= box.right() && y >= box.top() && y <= box.bottom()) {
+                hits.set(i);
+            }
+        }
+        return hits;
     }
 
     boolean overPlot(double x, double y) {
@@ -172,18 +198,27 @@ final class RecoilCurveGraph extends UIElement {
             Axis activeAxis = editor.axis();
             for (Axis axis : AXES) {
                 if (editor.isAxisVisible(axis) && axis != activeAxis) {
-                    drawAxis(graphics, axis, showRotation && axis.target() == Target.TRANSLATION);
+                    drawAxis(graphics, axis, showRotation && axis.target() == Target.TRANSLATION, 1f);
                 }
             }
             if (editor.isAxisVisible(activeAxis)) {
-                drawAxis(graphics, activeAxis, showRotation && activeAxis.target() == Target.TRANSLATION);
+                drawAxis(graphics, activeAxis, showRotation && activeAxis.target() == Target.TRANSLATION, 1.5f);
+            }
+            SelectionBox box = editor.selectionBox();
+            if (box != null && box.isDrag()) {
+                int x0 = (int) Math.floor(box.left());
+                int y0 = (int) Math.floor(box.top());
+                int x1 = (int) Math.floor(box.right());
+                int y1 = (int) Math.floor(box.bottom());
+                graphics.fill(x0, y0, x1 + 1, y1 + 1, 0x335aa7ff);
+                graphics.renderOutline(x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0xff79b8ff);
             }
         } finally {
             graphics.disableScissor();
         }
     }
 
-    private void drawAxis(GuiGraphics graphics, Axis axis, boolean dashed) {
+    private void drawAxis(GuiGraphics graphics, Axis axis, boolean dashed, float width) {
         int color = axisColor(axis);
         var nodes = editor.axisNodes(axis);
         Interpolation interpolation = editor.axisInterpolation(axis);
@@ -196,9 +231,9 @@ final class RecoilCurveGraph extends UIElement {
             int nextX = Math.min(x + step, end);
             float next = py(RecoilPlan.sample(nodes, interpolation, timeAt(nextX)));
             if (dashed) {
-                dashPhase = dashedLine(graphics, x, previous, nextX, next, color, dashPhase);
+                dashPhase = dashedLine(graphics, x, previous, nextX, next, color, width, dashPhase);
             } else {
-                line(graphics, x, previous, nextX, next, color);
+                line(graphics, x, previous, nextX, next, color, width);
             }
             previous = next;
         }
@@ -206,13 +241,14 @@ final class RecoilCurveGraph extends UIElement {
             Node node = nodes.get(i);
             int x = Math.round(px(node.time()));
             int y = Math.round(py(node.value()));
-            boolean selected = axis == editor.axis() && i == editor.nodeIndex();
+            boolean selected = editor.isNodeSelected(axis, i);
             graphics.fill(x - 3, y - 3, x + 4, y + 4, 0xff0c151e);
             graphics.fill(x - 2, y - 2, x + 3, y + 3, selected ? 0xfff6fafb : color);
         }
     }
 
-    private double dashedLine(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color, double phase) {
+    private double dashedLine(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color, float width,
+                              double phase) {
         double dx = x1 - x0;
         double dy = y1 - y0;
         double length = Math.hypot(dx, dy);
@@ -233,19 +269,21 @@ final class RecoilCurveGraph extends UIElement {
                 double to = Math.min(last, dash + DASH_LENGTH) / length;
                 if (from < to) {
                     line(graphics, (float) (x0 + dx * from), (float) (y0 + dy * from),
-                            (float) (x0 + dx * to), (float) (y0 + dy * to), color);
+                            (float) (x0 + dx * to), (float) (y0 + dy * to), color, width);
                 }
             }
         }
         return (phase + length) % DASH_PERIOD;
     }
 
-    private static void line(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color) {
+    private static void line(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color, float width) {
         var pose = graphics.pose();
         pose.pushPose();
         try {
             pose.translate(x0, y0, 0);
             pose.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(y1 - y0, x1 - x0)));
+            pose.translate(0f, (1f - width) * .5f, 0f);
+            pose.scale(1f, width, 1f);
             graphics.fill(0, 0, Math.max(1, (int) Math.ceil(Math.hypot(x1 - x0, y1 - y0))), 1, color);
         } finally {
             pose.popPose();
