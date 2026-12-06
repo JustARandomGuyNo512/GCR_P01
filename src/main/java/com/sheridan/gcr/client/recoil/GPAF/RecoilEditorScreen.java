@@ -12,8 +12,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.sheridan.gcr.items.GunItem;
-import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.FlexWrap;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -24,6 +24,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
@@ -36,6 +37,7 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
 @OnlyIn(Dist.CLIENT)
 final class RecoilEditorScreen extends Screen {
     private enum Panel { Node, Curve, Gain, Pivot }
+    private static final Axis[] AXES = Axis.values();
 
     private final Screen parent;
     private final String projectName;
@@ -47,12 +49,13 @@ final class RecoilEditorScreen extends Screen {
     private Label status;
     private Selector<Integer> curveSelector;
     private Selector<Panel> panelSelector;
-    private final Toggle[] visibilityToggles = new Toggle[3];
+    private Selector<Axis> axisSelector;
+    private final Toggle[] visibilityToggles = new Toggle[AXES.length];
     private Panel panel = Panel.Node;
     private int curveIndex;
     private int pivotIndex = -1;
     private int nodeIndex = 1;
-    private int axis;
+    private Axis axis;
     private int dragButton = -1;
     private String message = "";
     private TextField nodeTime;
@@ -123,7 +126,7 @@ final class RecoilEditorScreen extends Screen {
             event.stopPropagation();
         });
         graph.addEventListener(UIEvents.CLICK, event -> {
-            if (event.button == 2 && axis >= 0 && graph.overPlot(event.x, event.y)) {
+            if (event.button == 2 && isAxisVisible(axis) && graph.overPlot(event.x, event.y)) {
                 addNodeAt(graph.timeAt(event.x), graph.valueAt(event.y));
             }
         });
@@ -157,21 +160,18 @@ final class RecoilEditorScreen extends Screen {
                 .style(style -> style.tooltips(Component.literal(text(
                         "Resets pan and zoom to show the nodes of all visible axes.",
                         "调整到最佳显示比例。"))));
+        fit.layout(l -> l.flexShrink(0));
         controls.addChildren(curveSelector, button(text("+ Curve", "添加曲线"), this::addCurve),
                 button(text("Delete curve", "删除曲线"), this::deleteCurve));
-        var showLabel = label(text("Show", "显示"));
-        showLabel.textStyle(s -> s.adaptiveWidth(true));
-        UIElement viewActions = row().addChild(fit);
-        for (int i = 0; i < 3; i++) {
-            int component = i;
-            var visibility = axisToggle(i, isAxisVisible(i));
+        UIElement axisVisibility = row().layout(l -> l.flex(1).minWidth(0).flexWrap(FlexWrap.WRAP));
+        for (Axis component : AXES) {
+            var visibility = axisToggle(component, isAxisVisible(component));
             visibility.setOnToggleChanged(shown -> setAxisVisible(component, shown));
-            visibilityToggles[i] = visibility;
-            viewActions.addChild(visibility);
+            visibilityToggles[component.ordinal()] = visibility;
+            axisVisibility.addChild(visibility);
         }
         refreshVisibilityToggles();
-        UIElement viewControls = row().layout(l -> l.widthPercent(100).justifyContent(AlignContent.SPACE_BETWEEN))
-                .addChildren(showLabel, viewActions);
+        UIElement viewControls = row().layout(l -> l.widthPercent(100)).addChildren(axisVisibility, fit);
 
         UIElement workspace = row().layout(l -> l.flex(1).minHeight(0));
         UIElement left = new UIElement().layout(l -> l.flex(1).minWidth(0).minHeight(0).gapAll(4));
@@ -183,10 +183,15 @@ final class RecoilEditorScreen extends Screen {
             rebuildInspector();
         });
         panelSelector.layout(l -> l.widthPercent(100).height(17));
+        axisSelector = option(AXES, axis, selected -> {
+            setEditingAxis(selected);
+            rebuildInspector();
+        });
+        axisSelector.layout(l -> l.widthPercent(100).height(17));
         inspector = new UIElement().layout(l -> l.gapAll(3).widthPercent(100));
         var settingsScroll = new ScrollerView().addScrollViewChild(inspector);
         settingsScroll.layout(l -> l.flex(1).minHeight(0).widthPercent(100));
-        right.addChildren(panelSelector, settingsScroll);
+        right.addChildren(panelSelector, axisSelector, settingsScroll);
         workspace.addChildren(left, right);
 
         status = label(message.isEmpty() ? text("Drag nodes  ·  Wheel zoom  ·  RMB pan  ·  MMB add", "拖拽节点 · 滚轮缩放 · 右键平移 · 中键插入") : message);
@@ -200,6 +205,8 @@ final class RecoilEditorScreen extends Screen {
 
     private void rebuildInspector() {
         inspector.clearAllChildren();
+        axisSelector.setDisplay(hasCurve() && (panel == Panel.Curve || panel == Panel.Gain));
+        axisSelector.setSelected(axis, false);
         nodeTime = null;
         nodeValue = null;
         if (panel == Panel.Pivot) {
@@ -211,15 +218,12 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         CurveDraft curve = draft();
+        AxisDraft track = curve.axes.get(axis);
         switch (panel) {
             case Node -> {
-                if (axis < 0) {
-                    inspector.addChild(label(text("Show an axis to edit it", "勾选一个轴即可编辑")));
-                    return;
-                }
                 List<Node> nodes = axisNodes();
                 Node node = nodes.get(nodeIndex);
-                String component = String.valueOf("XYZ".charAt(axis));
+                String component = axis.id();
                 inspector.addChild(label(component + text(" node ", " 轴节点 ") + (nodeIndex + 1) + " / " + nodes.size()));
                 nodeTime = number(text("Time (ms)", "时间 (ms)"), node.time() * 1000f, 0f, RecoilPlan.MAX_TIME * 1000f, value ->
                         moveNode(value / 1000f, null));
@@ -233,98 +237,66 @@ final class RecoilEditorScreen extends Screen {
                             Interpolation method = value.equals("Default") ? null : Interpolation.valueOf(value);
                             nodes.set(nodeIndex, new Node(current.time(), current.value(), method,
                                     current.tangentIn(), current.tangentOut()));
-                            curve.updateView();
                             rebuildInspector();
                         });
                 segmentSelector.setCandidateUIProvider(value -> label(value == null || value.equals("Default")
                         ? text("Default", "继承默认") : optionLabel(Interpolation.valueOf(value))));
                 property(text("Segment", "出段插值"), segmentSelector);
-                Interpolation method = outgoingInterpolation(curve, node);
+                Interpolation method = outgoingInterpolation(track, node);
                 if (method == Interpolation.BEZIER || node.tangentIn() != null || node.tangentOut() != null
-                        || nodeIndex > 0 && outgoingInterpolation(curve, nodes.get(nodeIndex - 1)) == Interpolation.BEZIER) {
+                        || nodeIndex > 0 && outgoingInterpolation(track, nodes.get(nodeIndex - 1)) == Interpolation.BEZIER) {
                     number(text("In ", "入切线 ") + component, tangent(node.tangentIn()), -2000, 2000, v -> setTangent(true, v));
                     number(text("Out ", "出切线 ") + component, tangent(node.tangentOut()), -2000, 2000, v -> setTangent(false, v));
                 }
                 inspector.addChild(row().addChildren(button(text("+ Node", "添加节点"), this::addNode), button(text("Delete", "删除"), this::deleteNode)));
             }
             case Curve -> {
-                var output = row();
-                for (int i = 0; i < 3; i++) {
-                    int component = i;
-                    var enabled = axisToggle(i, curve.outputEnabled[i]);
-                    enabled.setOnToggleChanged(on -> {
-                        curve.outputEnabled[component] = on;
-                        curve.updateView();
-                    });
-                    output.addChild(enabled);
-                }
-                var outputLabel = label(text("Enable axis output", "启用轴输出"));
-                outputLabel.style(s -> s.tooltips(Component.literal(text(
-                        "Controls each axis in Test and Apply. Use Show to change the graph.",
-                        "控制各轴在「测试」和「应用」中的输出。图表显示由「显示」勾选框控制。"))));
-                inspector.addChildren(outputLabel, output);
+                var output = new Toggle().setText(Component.literal(text("Enable axis output", "启用轴输出")))
+                        .setOn(track.enabled, false);
+                output.setOnToggleChanged(on -> track.enabled = on);
+                output.layout(l -> l.height(17));
+                inspector.addChild(output);
                 var name = new TextField().setText(curve.id, false).setTextResponder(value -> curve.id = value);
                 property(text("ID", "标识"), name);
-                property(text("Target", "变换目标"), option(Target.values(), curve.target, v -> {
-                    curve.target = v;
-                    if (v == Target.TRANSLATION) {
-                        curve.ballisticGain = 0f;
-                        curve.pivotWeights.clear();
-                    } else if (curve.pivotWeights.isEmpty()) {
-                        curve.pivotWeights.add(ORIGIN_WEIGHT);
-                    }
-                    curve.updateView();
-                    graph.fit();
-                    rebuildInspector();
-                }));
-                if (curve.target == Target.ROTATION) {
-                    buildPivotWeights(curve);
+                if (axis.target() == Target.ROTATION) {
+                    buildPivotWeights(track);
                 }
-                number(text("Order", "执行顺序"), curve.order, -10000, 10000, value -> curve.order = Math.round(value));
-                property(text("Default", "默认插值"), option(Interpolation.values(), curve.interpolation, v -> {
-                    curve.interpolation = v;
-                    curve.updateView();
-                }));
-                property(text("Policy", "事件策略"), option(EventPolicy.values(), curve.policy, v -> curve.policy = v));
-                number(text("Decay / s", "衰减 / 秒"), curve.decay, 0f, 120f, value -> curve.decay = value);
-                property(text("Time map", "时间映射"), option(TimeMapping.values(), curve.mapping, v -> {
-                    curve.mapping = v;
+                number(text("Order", "执行顺序"), track.order, -10000, 10000, value -> track.order = Math.round(value));
+                property(text("Default", "默认插值"), option(Interpolation.values(), track.interpolation, v -> track.interpolation = v));
+                property(text("Policy", "事件策略"), option(EventPolicy.values(), track.policy, v -> track.policy = v));
+                number(text("Decay / s", "衰减 / 秒"), track.decay, 0f, 120f, value -> track.decay = value);
+                property(text("Time map", "时间映射"), option(TimeMapping.values(), track.mapping, v -> {
+                    track.mapping = v;
                     rebuildInspector();
                 }));
-                if (curve.mapping == TimeMapping.SHOT_INTERVAL) {
-                    number(text("Active (ms)", "起效末点 (ms)"), curve.activeEnd * 1000f, 0f, RecoilPlan.MAX_TIME * 1000f,
-                            v -> curve.activeEnd = v / 1000f);
-                    number(text("Active shots", "起效间隔数"), curve.activeIntervals, .05f, 12f, v -> curve.activeIntervals = v);
-                    number(text("Return shots", "回正间隔数"), curve.recoveryIntervals, .05f, 12f, v -> curve.recoveryIntervals = v);
+                if (track.mapping == TimeMapping.SHOT_INTERVAL) {
+                    number(text("Active (ms)", "起效末点 (ms)"), track.activeEnd * 1000f, 0f, RecoilPlan.MAX_TIME * 1000f,
+                            v -> track.activeEnd = v / 1000f);
+                    number(text("Active shots", "起效间隔数"), track.activeIntervals, .05f, 12f, v -> track.activeIntervals = v);
+                    number(text("Return shots", "回正间隔数"), track.recoveryIntervals, .05f, 12f, v -> track.recoveryIntervals = v);
                 }
             }
             case Gain -> {
-                for (int i = 0; i < 3; i++) {
-                    int component = i;
-                    String suffix = " " + "XYZ".charAt(i);
-                    number(text("Gain", "增益") + suffix, curve.gain.component(i), -8f, 8f,
-                            v -> curve.gain = curve.gain.withComponent(component, v));
-                    number(text("Random", "随机幅度") + suffix, curve.spread.component(i), -8f, 8f,
-                            v -> curve.spread = curve.spread.withComponent(component, v));
-                }
-                property(text("Distribution", "随机分布"), option(Distribution.values(), curve.distribution, v -> curve.distribution = v));
-                number(text("ADS gain", "瞄准增益"), curve.adsGain, 0f, 4f, v -> curve.adsGain = v);
-                if (curve.target == Target.ROTATION) {
-                    number(text("Kick gain", "弹道增益"), curve.ballisticGain, 0f, 1f, v -> curve.ballisticGain = v);
+                number(text("Gain", "增益"), track.gain, -8f, 8f, v -> track.gain = v);
+                number(text("Random", "随机幅度"), track.spread, -8f, 8f, v -> track.spread = v);
+                property(text("Distribution", "随机分布"), option(Distribution.values(), track.distribution, v -> track.distribution = v));
+                number(text("ADS gain", "瞄准增益"), track.adsGain, 0f, 4f, v -> track.adsGain = v);
+                if (axis == Axis.RX || axis == Axis.RY) {
+                    number(text("Kick gain", "弹道增益"), track.ballisticGain, 0f, 1f, v -> track.ballisticGain = v);
                 }
             }
             case Pivot -> throw new AssertionError();
         }
     }
 
-    private void buildPivotWeights(CurveDraft curve) {
-        List<PivotWeight> weights = curve.pivotWeights;
+    private void buildPivotWeights(AxisDraft track) {
+        List<PivotWeight> weights = track.pivotWeights;
         inspector.addChild(button(text("Apply pivots", "应用枢轴") + " (" + weights.size() + ")", () -> {
-            curve.pivotWeightsExpanded = !curve.pivotWeightsExpanded;
+            track.pivotWeightsExpanded = !track.pivotWeightsExpanded;
             rebuildInspector();
         }).style(s -> s.tooltips(Component.literal(text("Add or edit pivots in Manage pivots.",
                 "在「枢轴管理」中添加或编辑枢轴。")))));
-        if (!curve.pivotWeightsExpanded) {
+        if (!track.pivotWeightsExpanded) {
             return;
         }
 
@@ -362,7 +334,7 @@ final class RecoilEditorScreen extends Screen {
             property(text("Coefficient", "系数"), coefficient);
         }
 
-        if (weights.size() < RecoilPlan.MAX_PIVOTS_PER_CURVE && !available.isEmpty()) {
+        if (weights.size() < RecoilPlan.MAX_PIVOTS_PER_AXIS && !available.isEmpty()) {
             inspector.addChild(button(text("+ Pivot", "添加枢轴"), () -> {
                 weights.add(new PivotWeight(available.getFirst(), 1f));
                 rebuildInspector();
@@ -509,7 +481,7 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         PivotDraft pivot = pivots.get(pivotIndex);
-        var users = curves.stream().filter(curve -> curve.pivotWeights.stream()
+        var users = curves.stream().filter(curve -> curve.axes.values().stream().flatMap(track -> track.pivotWeights.stream())
                 .anyMatch(weight -> pivot.id.equals(weight.pivotId()))).map(curve -> curve.id).toList();
         if (!users.isEmpty()) {
             setStatus(text("Change the pivot on these curves first · ", "请先为这些曲线改选枢轴 · ")
@@ -530,7 +502,7 @@ final class RecoilEditorScreen extends Screen {
         var orders = new HashSet<Integer>();
         for (CurveDraft curve : curves) {
             ids.add(curve.id);
-            orders.add(curve.order);
+            curve.axes.values().forEach(track -> orders.add(track.order));
         }
         int suffix = 1;
         while (ids.contains("curve_" + suffix)) {
@@ -541,11 +513,15 @@ final class RecoilEditorScreen extends Screen {
             order += 10;
         }
         // A blank curve includes a middle node so it can be edited immediately.
-        var blank = new AxisCurve(true, List.of(new Node(0f, 0f, null, null, null),
-                new Node(.1f, 0f, null, null, null), new Node(.2f, 0f, null, null, null)));
-        var curve = new Curve("curve_" + suffix, Target.ROTATION, order, List.of(ORIGIN_WEIGHT), blank, blank, blank, Interpolation.SMOOTH,
-                EventPolicy.SINGLE, 0f, new Timing(TimeMapping.NATIVE, .1f, 1f, 1f),
-                new Variables(Vec.ONE, Vec.ZERO, Distribution.UNIFORM, 1f), 0f, AxisVisibility.ALL);
+        var nodes = List.of(new Node(0f, 0f, null, null, null), new Node(.1f, 0f, null, null, null),
+                new Node(.2f, 0f, null, null, null));
+        var timing = new Timing(TimeMapping.NATIVE, .1f, 1f, 1f);
+        var variables = new Variables(1f, 0f, Distribution.UNIFORM, 1f);
+        var translation = new AxisCurve(false, false, nodes, order, List.of(), Interpolation.SMOOTH,
+                EventPolicy.SINGLE, 0f, timing, variables, 0f);
+        var rotation = new AxisCurve(true, true, nodes, order, List.of(ORIGIN_WEIGHT), Interpolation.SMOOTH,
+                EventPolicy.SINGLE, 0f, timing, variables, 0f);
+        var curve = new Curve("curve_" + suffix, translation, translation, translation, rotation, rotation, rotation);
         curves.add(new CurveDraft(curve));
         curveIndex = curves.size() - 1;
         refreshCurves();
@@ -564,9 +540,9 @@ final class RecoilEditorScreen extends Screen {
         setStatus(text("Deleted curve · ", "已删除曲线 · ") + deleted);
     }
 
-    private static Interpolation outgoingInterpolation(CurveDraft curve, Node node) {
+    private static Interpolation outgoingInterpolation(AxisDraft track, Node node) {
         Interpolation method = node.interpolation();
-        return method == null ? curve.interpolation : method;
+        return method == null ? track.interpolation : method;
     }
 
     private static float tangent(Float tangent) {
@@ -579,7 +555,6 @@ final class RecoilEditorScreen extends Screen {
         nodes.set(nodeIndex, new Node(node.time(), node.value(), node.interpolation(),
                 incoming ? Float.valueOf(slope) : node.tangentIn(),
                 incoming ? node.tangentOut() : Float.valueOf(slope)));
-        draft().updateView();
     }
 
     private void refreshCurves() {
@@ -596,45 +571,44 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void refreshVisibilityToggles() {
-        for (int i = 0; i < visibilityToggles.length; i++) {
-            visibilityToggles[i].setOn(isAxisVisible(i), false);
-            visibilityToggles[i].setActive(curveIndex >= 0);
+        for (Axis component : AXES) {
+            Toggle toggle = visibilityToggles[component.ordinal()];
+            toggle.setOn(isAxisVisible(component), false);
+            toggle.setActive(hasCurve());
         }
     }
 
-    private int primaryAxis() {
-        int selected = -1;
+    private Axis primaryAxis() {
+        Axis selected = Axis.RX;
         float largest = -1f;
-        for (int i = 0; i < 3; i++) {
-            if (!isAxisVisible(i)) {
+        for (Axis component : AXES) {
+            if (!isAxisVisible(component)) {
                 continue;
             }
-            for (Node node : draft().nodes.get(i)) {
+            for (Node node : axisNodes(component)) {
                 float value = Math.abs(node.value());
                 if (value > largest) {
                     largest = value;
-                    selected = i;
+                    selected = component;
                 }
             }
         }
         return selected;
     }
 
-    private void setAxisVisible(int component, boolean shown) {
-        if (curveIndex < 0) {
+    private void setAxisVisible(Axis component, boolean shown) {
+        if (!hasCurve()) {
             return;
         }
-        CurveDraft curve = draft();
-        curve.visibleAxes = curve.visibleAxes.withAxis(component, shown);
-        curve.updateView();
-        if (shown || axis == component) {
+        draft().axes.get(component).visible = shown;
+        if (panel == Panel.Node && (shown || axis == component)) {
             setEditingAxis(shown ? component : primaryAxis());
         }
         graph.fit();
         rebuildInspector();
     }
 
-    private void setEditingAxis(int component) {
+    private void setEditingAxis(Axis component) {
         axis = component;
         nodeIndex = 1;
     }
@@ -650,12 +624,14 @@ final class RecoilEditorScreen extends Screen {
         rebuildInspector();
     }
 
-    int axis() { return axis; }
-    boolean isAxisVisible(int axis) { return curveIndex >= 0 && draft().visibleAxes.isVisible(axis); }
+    Axis axis() { return axis; }
+    boolean hasCurve() { return curveIndex >= 0; }
+    boolean isAxisVisible(Axis axis) { return hasCurve() && draft().axes.get(axis).visible; }
     int nodeIndex() { return nodeIndex; }
     private CurveDraft draft() { return curves.get(curveIndex); }
-    private List<Node> axisNodes() { return draft().nodes.get(axis); }
-    Curve curve() { return curves.isEmpty() ? null : draft().view; }
+    private List<Node> axisNodes() { return axisNodes(axis); }
+    List<Node> axisNodes(Axis axis) { return draft().axes.get(axis).nodes; }
+    Interpolation axisInterpolation(Axis axis) { return draft().axes.get(axis).interpolation; }
 
     private boolean isEndpoint() {
         return nodeIndex == 0 || nodeIndex == axisNodes().size() - 1;
@@ -671,7 +647,6 @@ final class RecoilEditorScreen extends Screen {
         float clampedTime = min > max ? node.time() : Math.clamp(time, min, max);
         float nextValue = value == null || isEndpoint() ? node.value() : clampNodeValue(value);
         nodes.set(nodeIndex, new Node(clampedTime, nextValue, node.interpolation(), node.tangentIn(), node.tangentOut()));
-        draft().updateView();
     }
 
     private void setNodeValue(float value) {
@@ -681,14 +656,13 @@ final class RecoilEditorScreen extends Screen {
         var nodes = axisNodes();
         Node node = nodes.get(nodeIndex);
         nodes.set(nodeIndex, new Node(node.time(), value, node.interpolation(), node.tangentIn(), node.tangentOut()));
-        draft().updateView();
     }
 
     private void addNode() {
         List<Node> nodes = axisNodes();
         int from = Math.min(nodeIndex, nodes.size() - 2);
         float time = (nodes.get(from).time() + nodes.get(from + 1).time()) * .5f;
-        addNodeAt(time, RecoilPlan.sample(curve(), time, axis));
+        addNodeAt(time, RecoilPlan.sample(nodes, axisInterpolation(axis), time));
     }
 
     private void addNodeAt(float time, float value) {
@@ -707,7 +681,6 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         nodes.add(i, new Node(time, clampNodeValue(value), nodes.get(i - 1).interpolation(), null, null));
-        draft().updateView();
         selectNode(i);
     }
 
@@ -721,7 +694,6 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         axisNodes().remove(nodeIndex);
-        draft().updateView();
         selectNode(nodeIndex - 1);
     }
 
@@ -881,8 +853,7 @@ final class RecoilEditorScreen extends Screen {
             case Interpolation.SMOOTH -> text("Smooth", "平滑");
             case Interpolation.S_CURVE -> text("S-curve", "S 曲线");
             case Interpolation.BEZIER -> text("Bézier", "贝塞尔");
-            case Target.ROTATION -> text("Rotation", "旋转");
-            case Target.TRANSLATION -> text("Translate", "平移");
+            case Axis axis -> axis.id();
             case EventPolicy.SINGLE -> text("Replace", "替换");
             case EventPolicy.QUEUE -> text("Stack", "叠加");
             case TimeMapping.NATIVE -> text("Native", "固定时长");
@@ -922,8 +893,8 @@ final class RecoilEditorScreen extends Screen {
         return button;
     }
 
-    private static Toggle axisToggle(int axis, boolean checked) {
-        var name = Component.literal(String.valueOf("XYZ".charAt(axis))).withColor(RecoilCurveGraph.axisColor(axis));
+    private static Toggle axisToggle(Axis axis, boolean checked) {
+        var name = Component.literal(axis.id()).withColor(RecoilCurveGraph.axisColor(axis));
         var toggle = new Toggle().setText(name).setOn(checked, false);
         toggle.layout(l -> l.width(27).height(17));
         return toggle;
@@ -931,13 +902,29 @@ final class RecoilEditorScreen extends Screen {
 
     private static final class CurveDraft {
         private String id;
-        private Target target;
+        private final EnumMap<Axis, AxisDraft> axes = new EnumMap<>(Axis.class);
+
+        private CurveDraft(Curve curve) {
+            id = curve.id();
+            for (Axis axis : AXES) {
+                axes.put(axis, new AxisDraft(curve.axis(axis)));
+            }
+        }
+
+        private Curve definition() {
+            return new Curve(id, axes.get(Axis.TX).definition(), axes.get(Axis.TY).definition(),
+                    axes.get(Axis.TZ).definition(), axes.get(Axis.RX).definition(),
+                    axes.get(Axis.RY).definition(), axes.get(Axis.RZ).definition());
+        }
+    }
+
+    private static final class AxisDraft {
+        private boolean enabled;
+        private boolean visible;
         private int order;
         private final List<PivotWeight> pivotWeights;
         private boolean pivotWeightsExpanded;
-        private final List<List<Node>> nodes;
-        private final boolean[] outputEnabled;
-        private AxisVisibility visibleAxes;
+        private final List<Node> nodes;
         private Interpolation interpolation;
         private EventPolicy policy;
         private float decay;
@@ -945,51 +932,38 @@ final class RecoilEditorScreen extends Screen {
         private float activeEnd;
         private float activeIntervals;
         private float recoveryIntervals;
-        private Vec gain;
-        private Vec spread;
+        private float gain;
+        private float spread;
         private Distribution distribution;
         private float adsGain;
         private float ballisticGain;
-        private Curve view;
-
-        private CurveDraft(Curve c) {
-            id = c.id();
-            target = c.target();
-            order = c.order();
-            pivotWeights = new ArrayList<>(c.pivotWeights());
-            nodes = List.of(new ArrayList<>(c.x().nodes()), new ArrayList<>(c.y().nodes()), new ArrayList<>(c.z().nodes()));
-            outputEnabled = new boolean[]{c.x().enabled(), c.y().enabled(), c.z().enabled()};
-            visibleAxes = c.visibleAxes();
-            interpolation = c.interpolation();
-            policy = c.eventPolicy();
-            decay = c.decayPerSecond();
-            Timing t = c.timing();
+        private AxisDraft(AxisCurve track) {
+            enabled = track.enabled();
+            visible = track.visible();
+            order = track.order();
+            pivotWeights = new ArrayList<>(track.pivotWeights());
+            nodes = new ArrayList<>(track.nodes());
+            interpolation = track.interpolation();
+            policy = track.eventPolicy();
+            decay = track.decayPerSecond();
+            Timing t = track.timing();
             mapping = t.mapping();
             activeEnd = t.activeEnd();
             activeIntervals = t.activeIntervals();
             recoveryIntervals = t.recoveryIntervals();
-            Variables v = c.variables();
+            Variables v = track.variables();
             gain = v.gain();
             spread = v.spread();
             distribution = v.distribution();
             adsGain = v.adsGain();
-            ballisticGain = c.ballisticGain();
-            updateView();
+            ballisticGain = track.ballisticGain();
         }
 
-        private void updateView() {
-            view = definition();
-        }
-
-        private Curve definition() {
-            return new Curve(id, target, order, pivotWeights, axisDefinition(0), axisDefinition(1), axisDefinition(2),
+        private AxisCurve definition() {
+            return new AxisCurve(enabled, visible, nodes, order, pivotWeights,
                     interpolation, policy, decay,
                     new Timing(mapping, activeEnd, activeIntervals, recoveryIntervals),
-                    new Variables(gain, spread, distribution, adsGain), ballisticGain, visibleAxes);
-        }
-
-        private AxisCurve axisDefinition(int axis) {
-            return new AxisCurve(outputEnabled[axis], nodes.get(axis));
+                    new Variables(gain, spread, distribution, adsGain), ballisticGain);
         }
     }
 

@@ -12,19 +12,22 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 public final class RecoilPlan {
     public static final int MAX_CURVES = 24;
     public static final int MAX_PIVOTS = 32;
-    public static final int MAX_PIVOTS_PER_CURVE = 4;
+    public static final int MAX_PIVOTS_PER_AXIS = 4;
     public static final int MAX_NODES = 96;
     public static final float MAX_TIME = 5f;
     public static final float MIN_NODE_SPACING = 0.0001f;
 
     public record WeightedPivot(Pivot pivot, float coefficient) {}
-    public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> curveIndices) {}
+    public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> axisIndices) {}
+    record Channel(Axis axis, AxisCurve track) {}
 
     private final RecoilDefinition definition;
+    private final List<Channel> channels;
     private final List<Group> groups;
 
-    private RecoilPlan(RecoilDefinition definition, List<Group> groups) {
+    private RecoilPlan(RecoilDefinition definition, List<Channel> channels, List<Group> groups) {
         this.definition = definition;
+        this.channels = List.copyOf(channels);
         this.groups = List.copyOf(groups);
     }
 
@@ -34,6 +37,10 @@ public final class RecoilPlan {
 
     public List<Group> groups() {
         return groups;
+    }
+
+    List<Channel> channels() {
+        return channels;
     }
 
     public static RecoilPlan compile(RecoilDefinition definition) {
@@ -58,55 +65,60 @@ public final class RecoilPlan {
             }
         }
         var ids = new HashSet<String>();
+        var channels = new ArrayList<Channel>();
         var byOrder = new TreeMap<Integer, List<Group>>();
-        for (int i = 0; i < curves.size(); i++) {
-            Curve curve = curves.get(i);
-            validate(curve);
+        for (Curve curve : curves) {
+            validateId(curve);
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
-            List<WeightedPivot> weights = resolvePivots(curve, pivots);
-            List<Group> groups = byOrder.computeIfAbsent(curve.order(), order -> new ArrayList<>());
-            if (!groups.isEmpty() && groups.getFirst().target() != curve.target()) {
-                throw invalid(curve, "order " + curve.order() + " already uses a different target",
-                        "顺序 " + curve.order() + " 已用于不同的变换目标");
+            for (Axis axis : Axis.values()) {
+                AxisCurve track = curve.axis(axis);
+                validateAxis(curve, axis, track);
+                List<WeightedPivot> weights = resolvePivots(curve, axis, track.pivotWeights(), pivots);
+                if (!track.enabled()) {
+                    continue;
+                }
+                List<Group> groups = byOrder.computeIfAbsent(track.order(), order -> new ArrayList<>());
+                // At equal order, keep curve and axis order. Merge adjacent compatible transforms.
+                if (groups.isEmpty() || groups.getLast().target() != axis.target()
+                        || !groups.getLast().pivots().equals(weights)) {
+                    groups.add(new Group(track.order(), axis.target(), weights, new ArrayList<>()));
+                }
+                groups.getLast().axisIndices().add(channels.size());
+                channels.add(new Channel(axis, track));
             }
-            // Keep different pivot sequences in curve order when they share an execution order.
-            if (groups.isEmpty() || !groups.getLast().pivots().equals(weights)) {
-                groups.add(new Group(curve.order(), curve.target(), weights, new ArrayList<>()));
-            }
-            groups.getLast().curveIndices().add(i);
         }
-        return new RecoilPlan(definition, byOrder.values().stream().flatMap(List::stream)
+        return new RecoilPlan(definition, channels, byOrder.values().stream().flatMap(List::stream)
                 .map(group -> new Group(group.order(), group.target(), group.pivots(),
-                        List.copyOf(group.curveIndices())))
+                        List.copyOf(group.axisIndices())))
                 .toList());
     }
 
-    private static List<WeightedPivot> resolvePivots(Curve curve, HashMap<String, Pivot> pivots) {
-        List<PivotWeight> weights = curve.pivotWeights();
-        if (curve.target() == Target.TRANSLATION) {
+    private static List<WeightedPivot> resolvePivots(Curve curve, Axis axis, List<PivotWeight> weights,
+                                                     HashMap<String, Pivot> pivots) {
+        if (axis.target() == Target.TRANSLATION) {
             if (!weights.isEmpty()) {
-                throw invalid(curve, "pivot weights require a rotation target", "枢轴权重仅适用于旋转曲线");
+                throw invalidAxis(curve, axis, "pivot weights require a rotation axis", "枢轴权重仅适用于旋转轴");
             }
             return List.of();
         }
-        if (weights.isEmpty() || weights.size() > MAX_PIVOTS_PER_CURVE) {
-            throw invalid(curve, "expected 1–" + MAX_PIVOTS_PER_CURVE + " pivots",
-                    "旋转曲线须选择 1–" + MAX_PIVOTS_PER_CURVE + " 个枢轴");
+        if (weights.isEmpty() || weights.size() > MAX_PIVOTS_PER_AXIS) {
+            throw invalidAxis(curve, axis, "expected 1–" + MAX_PIVOTS_PER_AXIS + " pivots",
+                    "旋转轴须选择 1–" + MAX_PIVOTS_PER_AXIS + " 个枢轴");
         }
         var selected = new HashSet<String>();
         var resolved = new ArrayList<WeightedPivot>();
         for (PivotWeight weight : weights) {
             Pivot pivot = pivots.get(weight.pivotId());
             if (pivot == null) {
-                throw invalid(curve, "unknown pivot " + weight.pivotId(), "找不到枢轴 " + weight.pivotId());
+                throw invalidAxis(curve, axis, "unknown pivot " + weight.pivotId(), "找不到枢轴 " + weight.pivotId());
             }
             if (!selected.add(pivot.id())) {
-                throw invalid(curve, "duplicate pivot " + pivot.id(), "枢轴重复 · " + pivot.id());
+                throw invalidAxis(curve, axis, "duplicate pivot " + pivot.id(), "枢轴重复 · " + pivot.id());
             }
             if (!Float.isFinite(weight.coefficient())) {
-                throw invalid(curve, "pivot coefficients must be finite", "枢轴系数须为有限数值");
+                throw invalidAxis(curve, axis, "pivot coefficients must be finite", "枢轴系数须为有限数值");
             }
             if (weight.coefficient() != 0f) {
                 resolved.add(new WeightedPivot(pivot, weight.coefficient()));
@@ -136,66 +148,62 @@ public final class RecoilPlan {
         }
     }
 
-    private static void validate(Curve curve) {
+    private static void validateId(Curve curve) {
         if (curve.id() == null || !curve.id().matches("[a-z0-9_./-]{1,48}")) {
             throw invalid(curve, "use a stable ID with 1–48 lowercase letters, digits or _./-",
                     "曲线标识须为 1–48 个小写字母、数字或 _./-");
         }
-        if (curve.target() == null || curve.interpolation() == null || curve.eventPolicy() == null) {
-            throw invalid(curve, "invalid target, interpolation or event policy", "变换目标、插值或事件策略无效");
+    }
+
+    private static void validateAxis(Curve curve, Axis axis, AxisCurve track) {
+        if (track == null || track.nodes().size() < 2 || track.nodes().size() > MAX_NODES) {
+            throw invalidAxis(curve, axis, "expected 2–" + MAX_NODES + " nodes",
+                    "此轴须包含 2–" + MAX_NODES + " 个节点");
         }
-        for (int axis = 0; axis < 3; axis++) {
-            validateAxis(curve, axis);
+        if (track.interpolation() == null || track.eventPolicy() == null) {
+            throw invalidAxis(curve, axis, "invalid interpolation or event policy", "插值或事件策略无效");
         }
-        Timing timing = curve.timing();
+        Timing timing = track.timing();
         if (timing == null || timing.mapping() == null ||
                 !inRange(timing.activeEnd(), 0f, MAX_TIME)
                 || !inRange(timing.activeIntervals(), .05f, 12f)
                 || !inRange(timing.recoveryIntervals(), .05f, 12f)) {
-            throw invalid(curve, "invalid time mapping", "时间映射参数无效");
+            throw invalidAxis(curve, axis, "invalid time mapping", "时间映射参数无效");
         }
-        if (timing.mapping() == TimeMapping.SHOT_INTERVAL
-                && !(timing.activeEnd() > 0f && timing.activeEnd() < curve.endTime())) {
-            throw invalid(curve, "active end must be between zero and the latest axis endpoint for shot-interval mapping",
-                    "按射击间隔映射时，起效末点须晚于零且早于三轴最晚的终点");
+        // A legacy shared active phase can outlast this axis's own nodes.
+        if (timing.mapping() == TimeMapping.SHOT_INTERVAL && timing.activeEnd() <= 0f) {
+            throw invalidAxis(curve, axis, "active end must be positive for shot-interval mapping",
+                    "按射击间隔映射时，起效末点须大于零");
         }
-        Variables variables = curve.variables();
-        if (variables == null || variables.distribution() == null || !bounded(variables.gain(), 8f)
-                || !bounded(variables.spread(), 8f) || !inRange(variables.adsGain(), 0f, 4f)
-                || !inRange(curve.decayPerSecond(), 0f, 120f)
-                || !inRange(curve.ballisticGain(), 0f, 1f)) {
-            throw invalid(curve, "invalid gain, random spread, ADS scale, decay or ballistic gain",
+        Variables variables = track.variables();
+        if (variables == null || variables.distribution() == null || !inRange(variables.gain(), -8f, 8f)
+                || !inRange(variables.spread(), -8f, 8f) || !inRange(variables.adsGain(), 0f, 4f)
+                || !inRange(track.decayPerSecond(), 0f, 120f)
+                || !inRange(track.ballisticGain(), 0f, 1f)) {
+            throw invalidAxis(curve, axis, "invalid gain, random spread, ADS scale, decay or ballistic gain",
                     "增益、随机幅度、瞄准增益、衰减或弹道增益无效");
         }
-        if (curve.target() != Target.ROTATION && curve.ballisticGain() != 0f) {
-            throw invalid(curve, "ballistic gain applies only to rotation", "弹道增益仅适用于旋转曲线");
+        if (axis.target() == Target.TRANSLATION && track.ballisticGain() != 0f) {
+            throw invalidAxis(curve, axis, "ballistic gain applies only to rotation", "弹道增益仅适用于旋转轴");
         }
-    }
 
-    private static void validateAxis(Curve curve, int axis) {
-        String prefix = "XYZ".charAt(axis) + " · ";
-        AxisCurve track = curve.axis(axis);
-        if (track == null || track.nodes().size() < 2 || track.nodes().size() > MAX_NODES) {
-            throw invalid(curve, prefix + "expected 2–" + MAX_NODES + " nodes",
-                    prefix + "此轴须包含 2–" + MAX_NODES + " 个节点");
-        }
         List<Node> nodes = track.nodes();
         float previous = -1f;
         for (Node node : nodes) {
             if (!inRange(node.time(), 0f, MAX_TIME) || node.time() - previous < MIN_NODE_SPACING) {
-                throw invalid(curve, prefix + "node times must increase within [0, " + MAX_TIME + "] seconds",
-                        prefix + "节点时间须在 0–" + MAX_TIME + " 秒内严格递增");
+                throw invalidAxis(curve, axis, "node times must increase within [0, " + MAX_TIME + "] seconds",
+                        "节点时间须在 0–" + MAX_TIME + " 秒内严格递增");
             }
             if (!inRange(node.value(), -360f, 360f) || !inRange(slope(node.tangentIn()), -2000f, 2000f)
                     || !inRange(slope(node.tangentOut()), -2000f, 2000f)) {
-                throw invalid(curve, prefix + "node values or tangents are outside the editable range",
-                        prefix + "节点数值或切线超出允许范围");
+                throw invalidAxis(curve, axis, "node values or tangents are outside the editable range",
+                        "节点数值或切线超出允许范围");
             }
             previous = node.time();
         }
         if (nodes.getFirst().value() != 0f || nodes.getLast().value() != 0f) {
-            throw invalid(curve, prefix + "start and end at zero to avoid jumps outside the curve",
-                    prefix + "首尾节点须为零，以免姿态跳变");
+            throw invalidAxis(curve, axis, "start and end at zero to avoid jumps outside the curve",
+                    "首尾节点须为零，以免姿态跳变");
         }
     }
 
@@ -212,6 +220,11 @@ public final class RecoilPlan {
                 Objects.toString(curve.id(), "未命名曲线") + " · " + chinese);
     }
 
+    private static ValidationException invalidAxis(Curve curve, Axis axis, String english, String chinese) {
+        String prefix = axis.id() + " · ";
+        return invalid(curve, prefix + english, prefix + chinese);
+    }
+
     static final class ValidationException extends IllegalArgumentException {
         final String chinese;
 
@@ -222,8 +235,7 @@ public final class RecoilPlan {
     }
 
     /** Samples the authored curve in seconds. Used by both the runtime and the editor. */
-    public static float sample(Curve curve, double seconds, int axis) {
-        List<Node> nodes = curve.axis(axis).nodes();
+    static float sample(List<Node> nodes, Interpolation defaultInterpolation, double seconds) {
         if (seconds < nodes.getFirst().time() || seconds > nodes.getLast().time()) {
             return 0f;
         }
@@ -243,7 +255,7 @@ public final class RecoilPlan {
         float t = (float) ((seconds - from.time()) / duration);
         float a = from.value();
         float b = to.value();
-        Interpolation interpolation = from.interpolation() == null ? curve.interpolation() : from.interpolation();
+        Interpolation interpolation = from.interpolation() == null ? defaultInterpolation : from.interpolation();
         if (interpolation == Interpolation.BEZIER) {
             float u = 1f - t;
             float p1 = a + slope(from.tangentOut()) * duration / 3f;

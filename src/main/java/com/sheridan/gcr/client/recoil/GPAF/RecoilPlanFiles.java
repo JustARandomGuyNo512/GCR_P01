@@ -270,6 +270,9 @@ final class RecoilPlanFiles {
             if (version >= 1 && version <= 4) {
                 migrateV4(json);
             }
+            if (version >= 1 && version <= 5) {
+                migrateV5(json);
+            }
         }
         return RecoilPlan.compile(GSON.fromJson(json, RecoilDefinition.class));
     }
@@ -299,6 +302,44 @@ final class RecoilPlanFiles {
     }
 
     private record LegacyPivot(Vec offset, String boneName) {}
+    private record LegacyAxis(boolean enabled, List<Node> nodes) {}
+    private record LegacyVisibility(boolean x, boolean y, boolean z) {
+        boolean isVisible(int component) {
+            return switch (component) {
+                case 0 -> x;
+                case 1 -> y;
+                case 2 -> z;
+                default -> throw new IllegalArgumentException("Invalid axis " + component);
+            };
+        }
+    }
+
+    private record LegacyVariables(Vec gain, Vec spread, Distribution distribution, float adsGain) {
+        Variables forComponent(int component) {
+            return new Variables(gain.component(component), spread.component(component), distribution, adsGain);
+        }
+    }
+
+    private record LegacyCurve(String id, Target target, int order, List<PivotWeight> pivotWeights,
+                               LegacyAxis x, LegacyAxis y, LegacyAxis z, Interpolation interpolation,
+                               EventPolicy eventPolicy, float decayPerSecond, Timing timing,
+                               LegacyVariables variables, float ballisticGain, LegacyVisibility visibleAxes) {
+        AxisCurve forAxis(Axis axis) {
+            int component = axis.component();
+            LegacyAxis old = switch (component) {
+                case 0 -> x;
+                case 1 -> y;
+                case 2 -> z;
+                default -> throw new IllegalArgumentException("Invalid axis " + component);
+            };
+            boolean sameTarget = axis.target() == target;
+            boolean rotation = axis.target() == Target.ROTATION;
+            List<PivotWeight> weights = rotation ? (sameTarget ? pivotWeights : List.of(ORIGIN_WEIGHT)) : List.of();
+            boolean visible = sameTarget && (visibleAxes == null || visibleAxes.isVisible(component));
+            return new AxisCurve(sameTarget && old.enabled(), visible, old.nodes(), order, weights, interpolation,
+                    eventPolicy, decayPerSecond, timing, variables.forComponent(component), rotation ? ballisticGain : 0f);
+        }
+    }
 
     private record LegacyNode(float time, Vec value, Interpolation interpolation, Vec tangentIn, Vec tangentOut) {
         Node forAxis(int axis) {
@@ -318,7 +359,7 @@ final class RecoilPlanFiles {
             for (int axis = 0; axis < 3; axis++) {
                 int component = axis;
                 var axisNodes = nodes.stream().map(node -> node.forAxis(component)).toList();
-                curve.add(String.valueOf("xyz".charAt(axis)), GSON.toJsonTree(new AxisCurve(true, axisNodes)));
+                curve.add(String.valueOf("xyz".charAt(axis)), GSON.toJsonTree(new LegacyAxis(true, axisNodes)));
             }
         }
     }
@@ -343,6 +384,20 @@ final class RecoilPlanFiles {
                     ? List.of(new PivotWeight(pivotId.getAsString(), 1f)) : List.of();
             curve.add("pivotWeights", GSON.toJsonTree(weights));
         }
+    }
+
+    private static void migrateV5(JsonObject json) {
+        JsonArray migrated = new JsonArray();
+        for (var entry : json.getAsJsonArray("curves")) {
+            LegacyCurve old = GSON.fromJson(entry, LegacyCurve.class);
+            var curve = new JsonObject();
+            curve.addProperty("id", old.id());
+            for (Axis axis : Axis.values()) {
+                curve.add(axis.id(), GSON.toJsonTree(old.forAxis(axis)));
+            }
+            migrated.add(curve);
+        }
+        json.add("curves", migrated);
         json.addProperty("version", VERSION);
     }
 

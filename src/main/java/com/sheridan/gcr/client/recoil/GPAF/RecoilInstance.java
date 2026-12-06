@@ -7,12 +7,12 @@ import java.util.Random;
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 
 public final class RecoilInstance {
-    private static final int MAX_EVENTS_PER_CURVE = 64;
+    private static final int MAX_EVENTS_PER_AXIS = 64;
 
     private final RecoilPlan plan;
     private final List<List<Event>> events;
 
-    private record Event(long startNanos, double activeSeconds, double durationSeconds, Vec target) {}
+    private record Event(long startNanos, double activeSeconds, double durationSeconds, float gain) {}
     public record BallisticKick(float pitch, float yaw) {
         public static final BallisticKick ZERO = new BallisticKick(0f, 0f);
     }
@@ -23,7 +23,7 @@ public final class RecoilInstance {
         private float yaw;
 
         public Sample() {
-            values = new float[RecoilPlan.MAX_CURVES * 3];
+            values = new float[RecoilPlan.MAX_CURVES * Axis.values().length * 3];
         }
 
         public float value(int group, int axis) {
@@ -36,7 +36,7 @@ public final class RecoilInstance {
     }
 
     public RecoilInstance(RecoilPlan plan) {
-        this(plan, plan.definition().curves().stream().<List<Event>>map(curve -> List.of()).toList());
+        this(plan, plan.channels().stream().<List<Event>>map(channel -> List.of()).toList());
     }
 
     private RecoilInstance(RecoilPlan plan, List<List<Event>> events) {
@@ -50,19 +50,19 @@ public final class RecoilInstance {
 
     /** Returns a new immutable snapshot containing the shot. Queue overflow discards the oldest event. */
     public RecoilInstance onShoot(long now, double intervalSeconds, float ads, long seed) {
-        List<Curve> curves = plan.definition().curves();
-        var next = new ArrayList<List<Event>>(curves.size());
+        List<RecoilPlan.Channel> channels = plan.channels();
+        var next = new ArrayList<List<Event>>(channels.size());
         var random = new Random(seed);
-        for (int i = 0; i < curves.size(); i++) {
-            Curve curve = curves.get(i);
-            Event event = newEvent(curve, now, intervalSeconds, ads, random);
-            if (curve.eventPolicy() == EventPolicy.SINGLE) {
+        for (int i = 0; i < channels.size(); i++) {
+            AxisCurve track = channels.get(i).track();
+            Event event = newEvent(track, now, intervalSeconds, ads, random);
+            if (track.eventPolicy() == EventPolicy.SINGLE) {
                 next.add(List.of(event));
                 continue;
             }
             List<Event> previous = events.get(i);
             var queue = new ArrayList<Event>(previous.size() + 1);
-            for (int j = Math.max(0, previous.size() + 1 - MAX_EVENTS_PER_CURVE); j < previous.size(); j++) {
+            for (int j = Math.max(0, previous.size() + 1 - MAX_EVENTS_PER_AXIS); j < previous.size(); j++) {
                 Event old = previous.get(j);
                 if (age(now, old) < old.durationSeconds()) {
                     queue.add(old);
@@ -74,42 +74,40 @@ public final class RecoilInstance {
         return new RecoilInstance(plan, List.copyOf(next));
     }
 
-    private static Event newEvent(Curve curve, long now, double interval, float ads, Random random) {
-        Timing timing = curve.timing();
+    private static Event newEvent(AxisCurve track, long now, double interval, float ads, Random random) {
+        Timing timing = track.timing();
         double active = timing.activeEnd();
-        double duration = curve.endTime();
+        double duration = track.endTime();
         if (timing.mapping() == TimeMapping.SHOT_INTERVAL) {
             active = timing.activeIntervals() * interval;
             duration = active + timing.recoveryIntervals() * interval;
         }
-        Variables v = curve.variables();
-        float adsGain = 1f + (v.adsGain() - 1f) * ads;
-        Vec target = new Vec(shotGain(v, 0, random) * adsGain, shotGain(v, 1, random) * adsGain,
-                shotGain(v, 2, random) * adsGain);
-        return new Event(now, active, duration, target);
-    }
-
-    private static float shotGain(Variables v, int axis, Random random) {
-        float value = v.distribution() == Distribution.UNIFORM
+        Variables variables = track.variables();
+        float adsGain = 1f + (variables.adsGain() - 1f) * ads;
+        float value = variables.distribution() == Distribution.UNIFORM
                 ? random.nextFloat() * 2f - 1f
                 : (float) Math.clamp(random.nextGaussian(), -4d, 4d);
-        return v.gain().component(axis) + value * v.spread().component(axis);
+        float gain = (variables.gain() + value * variables.spread()) * adsGain;
+        return new Event(now, active, duration, gain);
     }
 
     /** Samples elapsed real time and never mutates the event snapshot. The caller owns its output buffer. */
     public void sample(long now, Sample output) {
         output.pitch = 0f;
         output.yaw = 0f;
-        List<Curve> curves = plan.definition().curves();
+        List<RecoilPlan.Channel> channels = plan.channels();
         List<RecoilPlan.Group> groups = plan.groups();
         for (int i = 0; i < groups.size(); i++) {
-            float x = 0f;
-            float y = 0f;
-            float z = 0f;
-            List<Integer> indices = groups.get(i).curveIndices();
+            int offset = i * 3;
+            output.values[offset] = 0f;
+            output.values[offset + 1] = 0f;
+            output.values[offset + 2] = 0f;
+            List<Integer> indices = groups.get(i).axisIndices();
             for (int j = 0; j < indices.size(); j++) {
                 int index = indices.get(j);
-                Curve curve = curves.get(index);
+                RecoilPlan.Channel channel = channels.get(index);
+                Axis axis = channel.axis();
+                AxisCurve track = channel.track();
                 List<Event> history = events.get(index);
                 for (int k = 0; k < history.size(); k++) {
                     Event event = history.get(k);
@@ -117,21 +115,18 @@ public final class RecoilInstance {
                     if (elapsed < 0d || elapsed >= event.durationSeconds()) {
                         continue;
                     }
-                    float decay = curve.decayPerSecond() == 0f ? 1f
-                            : (float) Math.exp(-elapsed * curve.decayPerSecond());
-                    float pitch = axisValue(curve, event, elapsed, 0) * decay;
-                    float yaw = axisValue(curve, event, elapsed, 1) * decay;
-                    x += pitch;
-                    y += yaw;
-                    z += axisValue(curve, event, elapsed, 2) * decay;
+                    float decay = track.decayPerSecond() == 0f ? 1f
+                            : (float) Math.exp(-elapsed * track.decayPerSecond());
+                    float value = axisValue(track, event, elapsed) * decay;
+                    output.values[offset + axis.component()] += value;
                     // Model +X lifts a muzzle facing -Z. Minecraft's positive pitch points down.
-                    output.pitch -= pitch * curve.ballisticGain();
-                    output.yaw -= yaw * curve.ballisticGain();
+                    if (axis == Axis.RX) {
+                        output.pitch -= value * track.ballisticGain();
+                    } else if (axis == Axis.RY) {
+                        output.yaw -= value * track.ballisticGain();
+                    }
                 }
             }
-            output.values[i * 3] = x;
-            output.values[i * 3 + 1] = y;
-            output.values[i * 3 + 2] = z;
         }
     }
 
@@ -139,12 +134,8 @@ public final class RecoilInstance {
         return (now - event.startNanos()) * 1e-9;
     }
 
-    private static float axisValue(Curve curve, Event event, double elapsed, int axis) {
-        AxisCurve track = curve.axis(axis);
-        if (!track.enabled()) {
-            return 0f;
-        }
-        Timing timing = curve.timing();
+    private static float axisValue(AxisCurve track, Event event, double elapsed) {
+        Timing timing = track.timing();
         double time = elapsed;
         if (timing.mapping() == TimeMapping.SHOT_INTERVAL) {
             if (elapsed < event.activeSeconds()) {
@@ -154,6 +145,6 @@ public final class RecoilInstance {
                 time = timing.activeEnd() + recovery * Math.max(0d, track.endTime() - timing.activeEnd());
             }
         }
-        return RecoilPlan.sample(curve, time, axis) * event.target().component(axis);
+        return RecoilPlan.sample(track.nodes(), track.interpolation(), time) * event.gain();
     }
 }

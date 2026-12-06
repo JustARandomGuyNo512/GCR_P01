@@ -1,9 +1,10 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
 import java.util.List;
+import java.util.Locale;
 
 public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
     public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
 
@@ -19,25 +20,28 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     public enum Interpolation { LINEAR, SMOOTH, S_CURVE, BEZIER }
     public enum PivotType { MODEL, BONE }
 
-    public record AxisVisibility(boolean x, boolean y, boolean z) {
-        public static final AxisVisibility ALL = new AxisVisibility(true, true, true);
+    public enum Axis {
+        TX(Target.TRANSLATION, 0), TY(Target.TRANSLATION, 1), TZ(Target.TRANSLATION, 2),
+        RX(Target.ROTATION, 0), RY(Target.ROTATION, 1), RZ(Target.ROTATION, 2);
 
-        public boolean isVisible(int axis) {
-            return switch (axis) {
-                case 0 -> x;
-                case 1 -> y;
-                case 2 -> z;
-                default -> throw new IllegalArgumentException("Invalid axis " + axis);
-            };
+        private final Target target;
+        private final int component;
+
+        Axis(Target target, int component) {
+            this.target = target;
+            this.component = component;
         }
 
-        public AxisVisibility withAxis(int axis, boolean shown) {
-            return switch (axis) {
-                case 0 -> new AxisVisibility(shown, y, z);
-                case 1 -> new AxisVisibility(x, shown, z);
-                case 2 -> new AxisVisibility(x, y, shown);
-                default -> throw new IllegalArgumentException("Invalid axis " + axis);
-            };
+        public Target target() {
+            return target;
+        }
+
+        public int component() {
+            return component;
+        }
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 
@@ -47,7 +51,6 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
 
     public record Vec(float x, float y, float z) {
         public static final Vec ZERO = new Vec(0, 0, 0);
-        public static final Vec ONE = new Vec(1, 1, 1);
 
         public float component(int axis) {
             return switch (axis) {
@@ -71,9 +74,12 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     // Tangents are slopes in value per curve-second. Interpolation overrides the outgoing segment.
     public record Node(float time, float value, Interpolation interpolation, Float tangentIn, Float tangentOut) {}
 
-    public record AxisCurve(boolean enabled, List<Node> nodes) {
+    public record AxisCurve(boolean enabled, boolean visible, List<Node> nodes, int order, List<PivotWeight> pivotWeights,
+                            Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
+                            Timing timing, Variables variables, float ballisticGain) {
         public AxisCurve {
             nodes = List.copyOf(nodes);
+            pivotWeights = List.copyOf(pivotWeights);
         }
 
         public float endTime() {
@@ -85,27 +91,18 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     public record Timing(TimeMapping mapping, float activeEnd, float activeIntervals, float recoveryIntervals) {}
 
     // Per-axis multiplier = gain + spread * random. ADS gain multiplies those values at shot time.
-    public record Variables(Vec gain, Vec spread, Distribution distribution, float adsGain) {}
+    public record Variables(float gain, float spread, Distribution distribution, float adsGain) {}
 
-    public record Curve(String id, Target target, int order, List<PivotWeight> pivotWeights, AxisCurve x, AxisCurve y, AxisCurve z,
-                        Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
-                        Timing timing, Variables variables, float ballisticGain, AxisVisibility visibleAxes) {
-        public Curve {
-            pivotWeights = List.copyOf(pivotWeights);
-            visibleAxes = visibleAxes == null ? AxisVisibility.ALL : visibleAxes;
-        }
-
-        public AxisCurve axis(int axis) {
+    public record Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz) {
+        public AxisCurve axis(Axis axis) {
             return switch (axis) {
-                case 0 -> x;
-                case 1 -> y;
-                case 2 -> z;
-                default -> throw new IllegalArgumentException("Invalid axis " + axis);
+                case TX -> tx;
+                case TY -> ty;
+                case TZ -> tz;
+                case RX -> rx;
+                case RY -> ry;
+                case RZ -> rz;
             };
-        }
-
-        public float endTime() {
-            return Math.max(x.endTime(), Math.max(y.endTime(), z.endTime()));
         }
     }
 }

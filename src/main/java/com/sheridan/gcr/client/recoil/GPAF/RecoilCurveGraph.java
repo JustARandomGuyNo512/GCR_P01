@@ -2,7 +2,6 @@ package com.sheridan.gcr.client.recoil.GPAF;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
@@ -17,7 +16,9 @@ final class RecoilCurveGraph extends UIElement {
     private static final int LEFT = 33;
     private static final int BOTTOM = 13;
     private static final int PADDING = 6;
-    private static final int[] AXIS_COLORS = {0xffef9d87, 0xff9fead0, 0xff90bafa};
+    private static final int DASH_LENGTH = 5;
+    private static final int DASH_PERIOD = DASH_LENGTH + 3;
+    private static final Axis[] AXES = Axis.values();
 
     private final RecoilEditorScreen editor;
     private double minTime;
@@ -25,7 +26,7 @@ final class RecoilCurveGraph extends UIElement {
     private double minValue;
     private double valueSpan;
 
-    record NodeHit(int axis, int index) {}
+    record NodeHit(Axis axis, int index) {}
 
     RecoilCurveGraph(RecoilEditorScreen editor) {
         this.editor = editor;
@@ -33,42 +34,52 @@ final class RecoilCurveGraph extends UIElement {
     }
 
     void fit() {
-        Curve c = editor.curve();
-        if (c == null) {
+        if (!editor.hasCurve()) {
             return;
         }
         float min = 0f;
         float max = 0f;
         double endTime = .001;
-        for (int axis = 0; axis < 3; axis++) {
+        double minSpan = .05;
+        for (Axis axis : AXES) {
             if (!editor.isAxisVisible(axis)) {
                 continue;
             }
-            AxisCurve track = c.axis(axis);
-            endTime = Math.max(endTime, track.endTime());
-            for (Node node : track.nodes()) {
+            if (axis.target() == Target.ROTATION) {
+                minSpan = 1;
+            }
+            var nodes = editor.axisNodes(axis);
+            endTime = Math.max(endTime, nodes.getLast().time());
+            for (Node node : nodes) {
                 min = Math.min(min, node.value());
                 max = Math.max(max, node.value());
             }
         }
         timeSpan = endTime * 1.14;
         minTime = -timeSpan * .04;
-        valueSpan = Math.max(c.target() == Target.TRANSLATION ? .05 : 1, (max - min) * 1.4);
+        valueSpan = Math.max(minSpan, (max - min) * 1.4);
         minValue = (max + min - valueSpan) / 2;
     }
 
-    static int axisColor(int axis) {
-        return AXIS_COLORS[axis];
+    static int axisColor(Axis axis) {
+        return switch (axis) {
+            case TX -> 0xffef9d87;
+            case TY -> 0xff9fead0;
+            case TZ -> 0xff90bafa;
+            case RX -> 0xfff7d77d;
+            case RY -> 0xffcbb2fa;
+            case RZ -> 0xfff4a3cf;
+        };
     }
 
     NodeHit nodeAt(double x, double y) {
         double distance = 36d;
         NodeHit hit = null;
-        for (int axis = 0; axis < 3; axis++) {
+        for (Axis axis : AXES) {
             if (!editor.isAxisVisible(axis)) {
                 continue;
             }
-            var nodes = editor.curve().axis(axis).nodes();
+            var nodes = editor.axisNodes(axis);
             for (int i = 0; i < nodes.size(); i++) {
                 Node node = nodes.get(i);
                 double dx = px(node.time()) - x;
@@ -84,7 +95,7 @@ final class RecoilCurveGraph extends UIElement {
     }
 
     boolean overPlot(double x, double y) {
-        return editor.curve() != null && x >= left() && x <= left() + plotWidth()
+        return editor.hasCurve() && x >= left() && x <= left() + plotWidth()
                 && y >= top() && y <= top() + plotHeight();
     }
 
@@ -130,8 +141,7 @@ final class RecoilCurveGraph extends UIElement {
         int height = plotHeight();
         int bottom = top + height;
         graphics.fill(left - LEFT, top - PADDING, left + width + PADDING, bottom + BOTTOM, 0xff14222d);
-        Curve curve = editor.curve();
-        if (curve == null || width < 20 || height < 17) {
+        if (!editor.hasCurve() || width < 20 || height < 17) {
             return;
         }
 
@@ -157,31 +167,39 @@ final class RecoilCurveGraph extends UIElement {
             if (zero >= top && zero <= bottom) {
                 graphics.hLine(left, left + width, zero, 0xff677f91);
             }
-            int activeAxis = editor.axis();
-            for (int axis = 0; axis < 3; axis++) {
+            boolean showRotation = editor.isAxisVisible(Axis.RX) || editor.isAxisVisible(Axis.RY)
+                    || editor.isAxisVisible(Axis.RZ);
+            Axis activeAxis = editor.axis();
+            for (Axis axis : AXES) {
                 if (editor.isAxisVisible(axis) && axis != activeAxis) {
-                    drawAxis(graphics, curve, axis);
+                    drawAxis(graphics, axis, showRotation && axis.target() == Target.TRANSLATION);
                 }
             }
-            if (activeAxis >= 0) {
-                drawAxis(graphics, curve, activeAxis);
+            if (editor.isAxisVisible(activeAxis)) {
+                drawAxis(graphics, activeAxis, showRotation && activeAxis.target() == Target.TRANSLATION);
             }
         } finally {
             graphics.disableScissor();
         }
     }
 
-    private void drawAxis(GuiGraphics graphics, Curve curve, int axis) {
+    private void drawAxis(GuiGraphics graphics, Axis axis, boolean dashed) {
         int color = axisColor(axis);
-        var nodes = curve.axis(axis).nodes();
+        var nodes = editor.axisNodes(axis);
+        Interpolation interpolation = editor.axisInterpolation(axis);
         int start = Math.max(left(), Math.round(px(nodes.getFirst().time())));
         int end = Math.min(left() + plotWidth(), Math.round(px(nodes.getLast().time())));
-        float previous = py(RecoilPlan.sample(curve, timeAt(start), axis));
+        float previous = py(RecoilPlan.sample(nodes, interpolation, timeAt(start)));
         int step = Math.max(1, plotWidth() / 150);
+        double dashPhase = 0;
         for (int x = start; x < end; x += step) {
             int nextX = Math.min(x + step, end);
-            float next = py(RecoilPlan.sample(curve, timeAt(nextX), axis));
-            line(graphics, x, previous, nextX, next, color);
+            float next = py(RecoilPlan.sample(nodes, interpolation, timeAt(nextX)));
+            if (dashed) {
+                dashPhase = dashedLine(graphics, x, previous, nextX, next, color, dashPhase);
+            } else {
+                line(graphics, x, previous, nextX, next, color);
+            }
             previous = next;
         }
         for (int i = 0; i < nodes.size(); i++) {
@@ -194,12 +212,40 @@ final class RecoilCurveGraph extends UIElement {
         }
     }
 
+    private double dashedLine(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color, double phase) {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double length = Math.hypot(dx, dy);
+        int top = top();
+        int bottom = top + plotHeight();
+        // Clip before drawing so zoomed-in segments only generate dashes inside the plot.
+        if (Math.max(y0, y1) >= top && Math.min(y0, y1) <= bottom) {
+            double first = 0;
+            double last = length;
+            if (dy != 0) {
+                double atTop = (top - y0) / dy * length;
+                double atBottom = (bottom - y0) / dy * length;
+                first = Math.max(0, Math.min(atTop, atBottom));
+                last = Math.min(length, Math.max(atTop, atBottom));
+            }
+            for (double dash = first - (phase + first) % DASH_PERIOD; dash < last; dash += DASH_PERIOD) {
+                double from = Math.max(first, dash) / length;
+                double to = Math.min(last, dash + DASH_LENGTH) / length;
+                if (from < to) {
+                    line(graphics, (float) (x0 + dx * from), (float) (y0 + dy * from),
+                            (float) (x0 + dx * to), (float) (y0 + dy * to), color);
+                }
+            }
+        }
+        return (phase + length) % DASH_PERIOD;
+    }
+
     private static void line(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color) {
         var pose = graphics.pose();
         pose.pushPose();
         try {
             pose.translate(x0, y0, 0);
-            pose.mulPose(Axis.ZP.rotation((float) Math.atan2(y1 - y0, x1 - x0)));
+            pose.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(y1 - y0, x1 - x0)));
             graphics.fill(0, 0, Math.max(1, (int) Math.ceil(Math.hypot(x1 - x0, y1 - y0))), 1, color);
         } finally {
             pose.popPose();
