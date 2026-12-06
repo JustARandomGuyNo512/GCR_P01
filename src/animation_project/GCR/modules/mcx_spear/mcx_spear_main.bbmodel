@@ -84731,7 +84731,7 @@
 			"shade": true,
 			"mirror_uv": false,
 			"autouv": 0,
-			"isOpen": true,
+			"isOpen": false,
 			"primary_selected": false
 		},
 		{
@@ -85422,7 +85422,122 @@
 			"mirror_uv": false,
 			"autouv": 0,
 			"isOpen": true,
+			"primary_selected": false
+		},
+		{
+			"name": "GPAF",
+			"uuid": "e0d9a7fa-ae56-f3ab-c8a3-f188be609080",
+			"export": true,
+			"locked": false,
+			"scope": 0,
+			"selected": false,
+			"visibility": true,
+			"_static": {
+				"properties": {},
+				"temp_data": {}
+			},
+			"origin": [0, 0, 0],
+			"rotation": [0, 0, 0],
+			"color": 0,
+			"children": [],
+			"reset": false,
+			"shade": true,
+			"mirror_uv": false,
+			"autouv": 0,
+			"isOpen": true,
 			"primary_selected": true
+		},
+		{
+			"name": "REAR_HAND",
+			"uuid": "b2a72a42-fb18-7f84-b0ac-bc5535bed990",
+			"export": true,
+			"locked": false,
+			"scope": 0,
+			"selected": false,
+			"visibility": true,
+			"_static": {
+				"properties": {},
+				"temp_data": {}
+			},
+			"origin": [0, -8.2, 8.2],
+			"rotation": [0, 0, 0],
+			"color": 0,
+			"children": [],
+			"reset": false,
+			"shade": true,
+			"mirror_uv": false,
+			"autouv": 0,
+			"isOpen": false,
+			"primary_selected": false
+		},
+		{
+			"name": "SHOULDER",
+			"uuid": "ea7e7fad-238b-8739-d466-098bd870a7f9",
+			"export": true,
+			"locked": false,
+			"scope": 0,
+			"selected": false,
+			"visibility": true,
+			"_static": {
+				"properties": {},
+				"temp_data": {}
+			},
+			"origin": [0, 0, 43],
+			"rotation": [0, 0, 0],
+			"color": 0,
+			"children": [],
+			"reset": false,
+			"shade": true,
+			"mirror_uv": false,
+			"autouv": 0,
+			"isOpen": false,
+			"primary_selected": false
+		},
+		{
+			"name": "ROLL_HEIGHT",
+			"uuid": "e66ad229-35a3-c100-9d85-8fa88225c71a",
+			"export": true,
+			"locked": false,
+			"scope": 0,
+			"selected": false,
+			"visibility": true,
+			"_static": {
+				"properties": {},
+				"temp_data": {}
+			},
+			"origin": [0, 1, 0],
+			"rotation": [0, 0, 0],
+			"color": 0,
+			"children": [],
+			"reset": false,
+			"shade": true,
+			"mirror_uv": false,
+			"autouv": 0,
+			"isOpen": false,
+			"primary_selected": false
+		},
+		{
+			"name": "FAR_HAND",
+			"uuid": "3176e84c-9db7-7b55-f89c-d8c0efd688c1",
+			"export": true,
+			"locked": false,
+			"scope": 0,
+			"selected": false,
+			"visibility": true,
+			"_static": {
+				"properties": {},
+				"temp_data": {}
+			},
+			"origin": [0, -1, -48],
+			"rotation": [0, 0, 0],
+			"color": 0,
+			"children": [],
+			"reset": false,
+			"shade": true,
+			"mirror_uv": false,
+			"autouv": 0,
+			"isOpen": false,
+			"primary_selected": false
 		}
 	],
 	"outliner": [
@@ -85432,7 +85547,7 @@
 			"children": [
 				{
 					"uuid": "9cef87c4-1c33-3cd9-9f8c-91d8c47c3e74",
-					"isOpen": true,
+					"isOpen": false,
 					"children": [
 						{
 							"uuid": "50bbcb93-977b-39d1-35e3-080747e7d6fb",
@@ -85645,6 +85760,32 @@
 					"uuid": "270a7715-c4eb-9a28-e84d-9eea699ee60c",
 					"isOpen": true,
 					"children": []
+				},
+				{
+					"uuid": "e0d9a7fa-ae56-f3ab-c8a3-f188be609080",
+					"isOpen": true,
+					"children": [
+						{
+							"uuid": "b2a72a42-fb18-7f84-b0ac-bc5535bed990",
+							"isOpen": false,
+							"children": []
+						},
+						{
+							"uuid": "ea7e7fad-238b-8739-d466-098bd870a7f9",
+							"isOpen": false,
+							"children": []
+						},
+						{
+							"uuid": "e66ad229-35a3-c100-9d85-8fa88225c71a",
+							"isOpen": false,
+							"children": []
+						},
+						{
+							"uuid": "3176e84c-9db7-7b55-f89c-d8c0efd688c1",
+							"isOpen": false,
+							"children": []
+						}
+					]
 				}
 			]
 		}
@@ -85672,6 +85813,7 @@
 			"wrap_mode": "limited",
 			"pbr_channel": "color",
 			"fps": 7,
+			"force_translucent": false,
 			"frame_time": 1,
 			"frame_order_type": "loop",
 			"frame_order": "",
