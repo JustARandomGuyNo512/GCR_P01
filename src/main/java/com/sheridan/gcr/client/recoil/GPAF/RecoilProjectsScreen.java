@@ -145,11 +145,12 @@ final class RecoilProjectsScreen extends Screen {
     private void create(boolean importLegacy) {
         String name = draftName.strip();
         try {
-            RecoilPlan plan = importLegacy ? RecoilPlanFiles.loadLegacyPlan()
-                    : RecoilPlan.compile(new RecoilDefinition(RecoilDefinition.VERSION, List.of(), List.of()));
-            RecoilPlanFiles.create(name, plan);
+            var project = importLegacy ? RecoilPlanFiles.loadLegacyProject() : new RecoilPlanFiles.Project(
+                    RecoilPlan.compile(new RecoilDefinition(RecoilDefinition.VERSION, List.of(), List.of())),
+                    ProjectVariables.EMPTY);
+            RecoilPlanFiles.create(name, project);
             draftName = "";
-            edit(name, plan);
+            edit(name, project);
         } catch (IOException e) {
             setStatus(text("Could not create project · ", "无法新建工程 · ") + e.getMessage());
         }
@@ -163,9 +164,9 @@ final class RecoilProjectsScreen extends Screen {
         }
     }
 
-    private void edit(String name, RecoilPlan plan) {
+    private void edit(String name, RecoilPlanFiles.Project project) {
         message = "";
-        minecraft.setScreen(new RecoilEditorScreen(this, name, plan));
+        minecraft.setScreen(new RecoilEditorScreen(this, name, project));
     }
 
     private void confirmDelete(String name) {

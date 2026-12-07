@@ -1,5 +1,7 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,7 +51,7 @@ public final class RecoilPlan {
         if (definition == null || definition.version() != VERSION) {
             throw new ValidationException("Unsupported recoil plan version", "不支持此曲线方案版本");
         }
-        List<Curve> curves = definition.curves();
+        var curves = definition.curves();
         if (curves.size() > MAX_CURVES) {
             throw new ValidationException("The plan supports up to " + MAX_CURVES + " curves",
                     "方案最多可包含 " + MAX_CURVES + " 条曲线");
@@ -69,7 +71,7 @@ public final class RecoilPlan {
         var ids = new HashSet<String>();
         var channels = new ArrayList<Channel>();
         var byOrder = new TreeMap<Integer, List<Group>>();
-        for (Curve curve : curves) {
+        for (Curve<AxisCurve> curve : curves) {
             validateId(curve);
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
@@ -97,7 +99,7 @@ public final class RecoilPlan {
                 .toList());
     }
 
-    private static List<WeightedPivot> resolvePivots(Curve curve, Axis axis, List<PivotWeight> weights,
+    private static List<WeightedPivot> resolvePivots(Curve<?> curve, Axis axis, List<PivotWeight> weights,
                                                      HashMap<String, Pivot> pivots) {
         if (axis.target() == Target.TRANSLATION) {
             if (!weights.isEmpty()) {
@@ -150,14 +152,14 @@ public final class RecoilPlan {
         }
     }
 
-    private static void validateId(Curve curve) {
+    private static void validateId(Curve<?> curve) {
         if (curve.id() == null || !curve.id().matches("[a-z0-9_./-]{1,48}")) {
             throw invalid(curve, "use a stable ID with 1–48 lowercase letters, digits or _./-",
                     "曲线标识须为 1–48 个小写字母、数字或 _./-");
         }
     }
 
-    private static void validateAxis(Curve curve, Axis axis, AxisCurve track) {
+    private static void validateAxis(Curve<?> curve, Axis axis, AxisCurve track) {
         if (track == null || track.nodes().size() < 2 || track.nodes().size() > MAX_NODES) {
             throw invalidAxis(curve, axis, "expected 2–" + MAX_NODES + " nodes",
                     "此轴须包含 2–" + MAX_NODES + " 个节点");
@@ -218,12 +220,12 @@ public final class RecoilPlan {
         return value >= min && value <= max;
     }
 
-    private static ValidationException invalid(Curve curve, String english, String chinese) {
+    private static ValidationException invalid(Curve<?> curve, String english, String chinese) {
         return new ValidationException(Objects.toString(curve.id(), "(unnamed curve)") + ": " + english,
                 Objects.toString(curve.id(), "未命名曲线") + " · " + chinese);
     }
 
-    private static ValidationException invalidAxis(Curve curve, Axis axis, String english, String chinese) {
+    private static ValidationException invalidAxis(Curve<?> curve, Axis axis, String english, String chinese) {
         String prefix = axis.id() + " · ";
         return invalid(curve, prefix + english, prefix + chinese);
     }
@@ -235,43 +237,6 @@ public final class RecoilPlan {
             super(english);
             this.chinese = chinese;
         }
-    }
-
-    /** Samples the authored curve in seconds. Used by both the runtime and the editor. */
-    static float sample(List<Node> nodes, Interpolation defaultInterpolation, double seconds) {
-        if (seconds < nodes.getFirst().time() || seconds > nodes.getLast().time()) {
-            return 0f;
-        }
-        int low = 0;
-        int high = nodes.size() - 1;
-        while (high - low > 1) {
-            int middle = (low + high) >>> 1;
-            if (seconds < nodes.get(middle).time()) {
-                high = middle;
-            } else {
-                low = middle;
-            }
-        }
-        Node from = nodes.get(low);
-        Node to = nodes.get(high);
-        float duration = to.time() - from.time();
-        float t = (float) ((seconds - from.time()) / duration);
-        float a = from.value();
-        float b = to.value();
-        Interpolation interpolation = from.interpolation() == null ? defaultInterpolation : from.interpolation();
-        if (interpolation == Interpolation.BEZIER) {
-            float u = 1f - t;
-            float p1 = a + slope(from.tangentOut()) * duration / 3f;
-            float p2 = b - slope(to.tangentIn()) * duration / 3f;
-            return u * u * u * a + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * b;
-        }
-        float weight = switch (interpolation) {
-            case LINEAR -> t;
-            case SMOOTH -> t * t * (3f - 2f * t);
-            case S_CURVE -> t * t * t * (t * (6f * t - 15f) + 10f);
-            case BEZIER -> throw new AssertionError();
-        };
-        return a + (b - a) * weight;
     }
 
     private static float slope(Float tangent) {

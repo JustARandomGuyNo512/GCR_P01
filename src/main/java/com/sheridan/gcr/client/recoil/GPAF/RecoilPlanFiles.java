@@ -3,7 +3,12 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonSerializer;
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.loading.FMLPaths;
@@ -31,15 +36,23 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 @OnlyIn(Dist.CLIENT)
 final class RecoilPlanFiles {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
+            .registerTypeAdapter(AliasScope.class, (JsonSerializer<AliasScope>) (scope, type, context) ->
+                    scope.definitions().isEmpty() ? JsonNull.INSTANCE : context.serialize(scope.definitions()))
+            .registerTypeAdapter(AliasScope.class, (JsonDeserializer<AliasScope>) (json, type, context) ->
+                    new AliasScope(List.of(context.<AliasDefinition[]>deserialize(json, AliasDefinition[].class))))
+            .create();
     private static final Path ASSETS = Path.of("src/main/resources/assets/gcr");
     private static final String PROJECT_FILE = "project.json";
+    private static final String VARIABLE_POOL = "variablePool";
     private static final String LEGACY_FILE = "gcr-gpaf-demo.json";
     private static final Pattern INVALID_NAME = Pattern.compile(
             "[\\p{Cntrl}\\\\/:*?\"<>|]|[. ]$|^(?:CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\\.|$)",
             Pattern.CASE_INSENSITIVE);
 
     private RecoilPlanFiles() {}
+
+    record Project(RecoilPlan plan, ProjectVariables variables) {}
 
     static List<String> listProjects() throws IOException {
         Path root = projectsDirectory();
@@ -60,21 +73,21 @@ final class RecoilPlanFiles {
         }
     }
 
-    static RecoilPlan load(String name) throws IOException {
+    static Project load(String name) throws IOException {
         return read(projectFile(name, false));
     }
 
-    static void create(String name, RecoilPlan plan) throws IOException {
+    static void create(String name, Project project) throws IOException {
         Path path = projectFile(name, true);
         try {
-            write(path, plan, false);
+            write(path, project, false);
         } catch (FileAlreadyExistsException e) {
             throw new IOException(text("A project with this name already exists · ", "已有同名工程 · ") + name, e);
         }
     }
 
-    static void save(String name, RecoilPlan plan) throws IOException {
-        write(projectFile(name, false), plan, true);
+    static void save(String name, Project project) throws IOException {
+        write(projectFile(name, false), project, true);
     }
 
     static void rename(String name, String newName) throws IOException {
@@ -238,7 +251,7 @@ final class RecoilPlanFiles {
         return Files.isRegularFile(legacyPath());
     }
 
-    static RecoilPlan loadLegacyPlan() throws IOException {
+    static Project loadLegacyProject() throws IOException {
         return read(legacyPath());
     }
 
@@ -246,13 +259,19 @@ final class RecoilPlanFiles {
         return FMLPaths.CONFIGDIR.get().resolve(LEGACY_FILE);
     }
 
-    private static RecoilPlan read(Path path) throws IOException {
+    private static Project read(Path path) throws IOException {
         try (var reader = Files.newBufferedReader(path)) {
-            return decode(GSON.fromJson(reader, JsonObject.class));
+            return decodeProject(GSON.fromJson(reader, JsonObject.class));
         } catch (RuntimeException e) {
             throw new IOException(text("Could not load ", "无法载入 ") + path.getFileName()
                     + " · " + RecoilText.diagnostic(e), e);
         }
+    }
+
+    static Project decodeProject(JsonObject json) {
+        RecoilPlan plan = decode(json);
+        ProjectVariables variables = GSON.fromJson(json.get(VARIABLE_POOL), ProjectVariables.class);
+        return new Project(plan, variables == null ? ProjectVariables.EMPTY : variables);
     }
 
     static RecoilPlan decode(JsonObject json) {
@@ -401,11 +420,15 @@ final class RecoilPlanFiles {
         json.addProperty("version", VERSION);
     }
 
-    private static void write(Path path, RecoilPlan plan, boolean replace) throws IOException {
+    private static void write(Path path, Project project, boolean replace) throws IOException {
+        JsonObject json = GSON.toJsonTree(project.plan().definition()).getAsJsonObject();
+        if (!project.variables().equals(ProjectVariables.EMPTY)) {
+            json.add(VARIABLE_POOL, GSON.toJsonTree(project.variables()));
+        }
         Path temporary = Files.createTempFile(path.getParent(), "gcr-gpaf-", ".tmp");
         try {
             try (var writer = Files.newBufferedWriter(temporary)) {
-                GSON.toJson(plan.definition(), writer);
+                GSON.toJson(json, writer);
             }
             if (replace) {
                 try {

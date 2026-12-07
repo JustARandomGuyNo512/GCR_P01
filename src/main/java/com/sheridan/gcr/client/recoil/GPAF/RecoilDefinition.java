@@ -1,9 +1,12 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.curve.CurveAxis;
+
 import java.util.List;
 import java.util.Locale;
 
-public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
+public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
     public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
     public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
@@ -11,6 +14,11 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     public RecoilDefinition {
         pivots = List.copyOf(pivots);
         curves = List.copyOf(curves);
+        globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
+    }
+
+    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
+        this(version, pivots, curves, AliasScope.EMPTY);
     }
 
     public enum Target { ROTATION, TRANSLATION }
@@ -76,14 +84,10 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
 
     public record AxisCurve(boolean enabled, boolean visible, List<Node> nodes, int order, List<PivotWeight> pivotWeights,
                             Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
-                            Timing timing, Variables variables, float ballisticGain) {
+                            Timing timing, Variables variables, float ballisticGain) implements CurveAxis {
         public AxisCurve {
             nodes = List.copyOf(nodes);
             pivotWeights = List.copyOf(pivotWeights);
-        }
-
-        public float endTime() {
-            return nodes.getLast().time();
         }
     }
 
@@ -93,7 +97,18 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     // Per-axis multiplier = gain + spread * random. ADS gain multiplies those values at shot time.
     public record Variables(float gain, float spread, Distribution distribution, float adsGain) {}
 
-    public record Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz) {
+    public record Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz,
+                        AliasScope aliases)
+            implements com.sheridan.gcr.client.recoil.GPAF.curve.Curve<AxisCurve> {
+        public Curve {
+            aliases = aliases == null ? AliasScope.EMPTY : aliases;
+        }
+
+        public Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz) {
+            this(id, tx, ty, tz, rx, ry, rz, AliasScope.EMPTY);
+        }
+
+        @Override
         public AxisCurve axis(Axis axis) {
             return switch (axis) {
                 case TX -> tx;

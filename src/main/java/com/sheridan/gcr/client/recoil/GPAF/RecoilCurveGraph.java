@@ -60,9 +60,9 @@ final class RecoilCurveGraph extends UIElement {
             if (axis.target() == Target.ROTATION) {
                 minSpan = 1;
             }
-            var nodes = editor.axisNodes(axis);
-            endTime = Math.max(endTime, nodes.getLast().time());
-            for (Node node : nodes) {
+            var track = editor.curveAxis(axis);
+            endTime = Math.max(endTime, track.endTime());
+            for (Node node : track.nodes()) {
                 min = Math.min(min, node.value());
                 max = Math.max(max, node.value());
             }
@@ -91,7 +91,7 @@ final class RecoilCurveGraph extends UIElement {
             if (!editor.isAxisVisible(axis)) {
                 continue;
             }
-            var nodes = editor.axisNodes(axis);
+            var nodes = editor.curveAxis(axis).nodes();
             for (int i = 0; i < nodes.size(); i++) {
                 Node node = nodes.get(i);
                 double dx = px(node.time()) - x;
@@ -108,7 +108,7 @@ final class RecoilCurveGraph extends UIElement {
 
     BitSet nodesIn(Axis axis, SelectionBox box) {
         var hits = new BitSet();
-        var nodes = editor.axisNodes(axis);
+        var nodes = editor.curveAxis(axis).nodes();
         for (int i = 0; i < nodes.size(); i++) {
             Node node = nodes.get(i);
             int x = Math.round(px(node.time()));
@@ -220,16 +220,16 @@ final class RecoilCurveGraph extends UIElement {
 
     private void drawAxis(GuiGraphics graphics, Axis axis, boolean dashed, float width) {
         int color = axisColor(axis);
-        var nodes = editor.axisNodes(axis);
-        Interpolation interpolation = editor.axisInterpolation(axis);
+        var track = editor.curveAxis(axis);
+        var nodes = track.nodes();
         int start = Math.max(left(), Math.round(px(nodes.getFirst().time())));
-        int end = Math.min(left() + plotWidth(), Math.round(px(nodes.getLast().time())));
-        float previous = py(RecoilPlan.sample(nodes, interpolation, timeAt(start)));
+        int end = Math.min(left() + plotWidth(), Math.round(px(track.endTime())));
+        float previous = py(track.sample(timeAt(start)));
         int step = Math.max(1, plotWidth() / 150);
         double dashPhase = 0;
         for (int x = start; x < end; x += step) {
             int nextX = Math.min(x + step, end);
-            float next = py(RecoilPlan.sample(nodes, interpolation, timeAt(nextX)));
+            float next = py(track.sample(timeAt(nextX)));
             if (dashed) {
                 dashPhase = dashedLine(graphics, x, previous, nextX, next, color, width, dashPhase);
             } else {

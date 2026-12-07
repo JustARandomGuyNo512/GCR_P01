@@ -145,6 +145,6 @@ public final class RecoilInstance {
                 time = timing.activeEnd() + recovery * Math.max(0d, track.endTime() - timing.activeEnd());
             }
         }
-        return RecoilPlan.sample(track.nodes(), track.interpolation(), time) * event.gain();
+        return track.sample(time) * event.gain();
     }
 }
