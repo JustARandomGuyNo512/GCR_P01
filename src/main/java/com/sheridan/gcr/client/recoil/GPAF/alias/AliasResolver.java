@@ -16,7 +16,22 @@ public final class AliasResolver {
     }
 
     public AliasDefinition resolve(String name) {
-        AliasDefinition alias = findAlias(name);
+        var alias = find(name);
+        if (alias == null) {
+            throw new IllegalArgumentException("Unknown alias: " + name);
+        }
+        return alias;
+    }
+
+    /** Finds the effective alias and validates its target, or returns null for an undefined name. */
+    public AliasDefinition find(String name) {
+        AliasDefinition alias = local.find(name);
+        if (alias == null) {
+            alias = global.find(name);
+        }
+        if (alias == null) {
+            return null;
+        }
         for (var variable : registry.variables(alias.namespace())) {
             if (variable.name().equals(alias.variableName())) {
                 return alias;
@@ -27,23 +42,12 @@ public final class AliasResolver {
     }
 
     public double get(String name) {
-        AliasDefinition alias = findAlias(name);
+        AliasDefinition alias = resolve(name);
         return registry.get(alias.namespace(), alias.variableName());
     }
 
     public String transform(String name) {
-        AliasDefinition alias = findAlias(name);
+        AliasDefinition alias = resolve(name);
         return registry.transform(alias.namespace(), alias.variableName());
-    }
-
-    private AliasDefinition findAlias(String name) {
-        AliasDefinition alias = local.find(name);
-        if (alias == null) {
-            alias = global.find(name);
-        }
-        if (alias == null) {
-            throw new IllegalArgumentException("Unknown alias: " + name);
-        }
-        return alias;
     }
 }

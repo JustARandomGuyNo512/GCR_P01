@@ -1,8 +1,13 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
+import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.function.ToDoubleFunction;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 
@@ -12,7 +17,8 @@ public final class RecoilInstance {
     private final RecoilPlan plan;
     private final List<List<Event>> events;
 
-    private record Event(long startNanos, double activeSeconds, double durationSeconds, float gain) {}
+    private record Event(long startNanos, double activeSeconds, double durationSeconds, double timeScale, double gain) {}
+    private record VariableKey(String namespace, String name) {}
     public record BallisticKick(float pitch, float yaw) {
         public static final BallisticKick ZERO = new BallisticKick(0f, 0f);
     }
@@ -53,9 +59,13 @@ public final class RecoilInstance {
         List<RecoilPlan.Channel> channels = plan.channels();
         var next = new ArrayList<List<Event>>(channels.size());
         var random = new Random(seed);
+        var values = new HashMap<VariableKey, Double>();
+        ToDoubleFunction<AliasDefinition> variableValue = alias -> values.computeIfAbsent(
+                new VariableKey(alias.namespace(), alias.variableName()), key -> plan.value(key.namespace(), key.name()));
         for (int i = 0; i < channels.size(); i++) {
-            AxisCurve track = channels.get(i).track();
-            Event event = newEvent(track, now, intervalSeconds, ads, random);
+            var channel = channels.get(i);
+            AxisCurve track = channel.track();
+            Event event = newEvent(channel, now, intervalSeconds, ads, random, variableValue);
             if (track.eventPolicy() == EventPolicy.SINGLE) {
                 next.add(List.of(event));
                 continue;
@@ -74,7 +84,9 @@ public final class RecoilInstance {
         return new RecoilInstance(plan, List.copyOf(next));
     }
 
-    private static Event newEvent(AxisCurve track, long now, double interval, float ads, Random random) {
+    private static Event newEvent(RecoilPlan.Channel channel, long now, double interval, float ads, Random random,
+                                  ToDoubleFunction<AliasDefinition> values) {
+        AxisCurve track = channel.track();
         Timing timing = track.timing();
         double active = timing.activeEnd();
         double duration = track.endTime();
@@ -87,8 +99,23 @@ public final class RecoilInstance {
         float value = variables.distribution() == Distribution.UNIFORM
                 ? random.nextFloat() * 2f - 1f
                 : (float) Math.clamp(random.nextGaussian(), -4d, 4d);
-        float gain = (variables.gain() + value * variables.spread()) * adsGain;
-        return new Event(now, active, duration, gain);
+        double gain = channel.amplitude() == null ? (variables.gain() + value * variables.spread()) * adsGain
+                : evaluate(channel.amplitude(), values, false);
+        double timeScale = evaluate(channel.timeScale(), values, true);
+        if (!(duration * timeScale > 0d) || !Double.isFinite(duration * timeScale)) {
+            timeScale = 1d;
+        }
+        return new Event(now, active * timeScale, duration * timeScale, timeScale, gain);
+    }
+
+    private static double evaluate(NumericExpression expression, ToDoubleFunction<AliasDefinition> values,
+                                   boolean timeScale) {
+        try {
+            return RecoilPlan.validateCoefficient(expression.evaluate(values), timeScale);
+        } catch (RuntimeException e) {
+            // A live provider or expression can fail for one event. Use an identity coefficient for that event.
+            return 1d;
+        }
     }
 
     /** Samples elapsed real time and never mutates the event snapshot. The caller owns its output buffer. */
@@ -118,16 +145,25 @@ public final class RecoilInstance {
                     float decay = track.decayPerSecond() == 0f ? 1f
                             : (float) Math.exp(-elapsed * track.decayPerSecond());
                     float value = axisValue(track, event, elapsed) * decay;
-                    output.values[offset + axis.component()] += value;
+                    if (!Float.isFinite(value)) {
+                        continue;
+                    }
+                    int component = offset + axis.component();
+                    output.values[component] = addFinite(output.values[component], value);
                     // Model +X lifts a muzzle facing -Z. Minecraft's positive pitch points down.
                     if (axis == Axis.RX) {
-                        output.pitch -= value * track.ballisticGain();
+                        output.pitch = addFinite(output.pitch, -value * track.ballisticGain());
                     } else if (axis == Axis.RY) {
-                        output.yaw -= value * track.ballisticGain();
+                        output.yaw = addFinite(output.yaw, -value * track.ballisticGain());
                     }
                 }
             }
         }
+    }
+
+    private static float addFinite(float total, float value) {
+        float sum = total + value;
+        return Float.isFinite(sum) ? sum : total;
     }
 
     private static double age(long now, Event event) {
@@ -136,7 +172,7 @@ public final class RecoilInstance {
 
     private static float axisValue(AxisCurve track, Event event, double elapsed) {
         Timing timing = track.timing();
-        double time = elapsed;
+        double time = elapsed / event.timeScale();
         if (timing.mapping() == TimeMapping.SHOT_INTERVAL) {
             if (elapsed < event.activeSeconds()) {
                 time = elapsed / event.activeSeconds() * timing.activeEnd();
@@ -145,6 +181,6 @@ public final class RecoilInstance {
                 time = timing.activeEnd() + recovery * Math.max(0d, track.endTime() - timing.activeEnd());
             }
         }
-        return track.sample(time) * event.gain();
+        return (float) (track.sample(time) * event.gain());
     }
 }

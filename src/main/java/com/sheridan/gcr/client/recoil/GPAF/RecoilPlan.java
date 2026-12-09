@@ -1,6 +1,9 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
+import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
+import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,14 +26,16 @@ public final class RecoilPlan {
 
     public record WeightedPivot(Pivot pivot, float coefficient) {}
     public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> axisIndices) {}
-    record Channel(Axis axis, AxisCurve track) {}
+    record Channel(Axis axis, AxisCurve track, NumericExpression amplitude, NumericExpression timeScale) {}
 
     private final RecoilDefinition definition;
+    private final VariableRegistry variables;
     private final List<Channel> channels;
     private final List<Group> groups;
 
-    private RecoilPlan(RecoilDefinition definition, List<Channel> channels, List<Group> groups) {
+    private RecoilPlan(RecoilDefinition definition, VariableRegistry variables, List<Channel> channels, List<Group> groups) {
         this.definition = definition;
+        this.variables = variables;
         this.channels = List.copyOf(channels);
         this.groups = List.copyOf(groups);
     }
@@ -47,7 +52,15 @@ public final class RecoilPlan {
         return channels;
     }
 
+    double value(String namespace, String name) {
+        return variables.get(namespace, name);
+    }
+
     public static RecoilPlan compile(RecoilDefinition definition) {
+        return compile(definition, ProjectVariables.EMPTY.registry());
+    }
+
+    public static RecoilPlan compile(RecoilDefinition definition, VariableRegistry variables) {
         if (definition == null || definition.version() != VERSION) {
             throw new ValidationException("Unsupported recoil plan version", "不支持此曲线方案版本");
         }
@@ -76,9 +89,14 @@ public final class RecoilPlan {
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
+            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases());
             for (Axis axis : Axis.values()) {
                 AxisCurve track = curve.axis(axis);
                 validateAxis(curve, axis, track);
+                String amplitudeSource = track.coefficients().amplitude();
+                var amplitude = amplitudeSource == null ? null : coefficient(curve, axis, amplitudeSource, false, aliases);
+                var timeScale = coefficient(curve, axis, Objects.requireNonNullElse(track.coefficients().timeScale(), "1"),
+                        true, aliases);
                 List<WeightedPivot> weights = resolvePivots(curve, axis, track.pivotWeights(), pivots);
                 if (!track.enabled()) {
                     continue;
@@ -90,13 +108,35 @@ public final class RecoilPlan {
                     groups.add(new Group(track.order(), axis.target(), weights, new ArrayList<>()));
                 }
                 groups.getLast().axisIndices().add(channels.size());
-                channels.add(new Channel(axis, track));
+                channels.add(new Channel(axis, track, amplitude, timeScale));
             }
         }
-        return new RecoilPlan(definition, channels, byOrder.values().stream().flatMap(List::stream)
+        return new RecoilPlan(definition, variables, channels, byOrder.values().stream().flatMap(List::stream)
                 .map(group -> new Group(group.order(), group.target(), group.pivots(),
                         List.copyOf(group.axisIndices())))
                 .toList());
+    }
+
+    private static NumericExpression coefficient(Curve<?> curve, Axis axis, String source, boolean timeScale,
+                                                 AliasResolver aliases) {
+        try {
+            var expression = NumericExpression.compile(source, aliases);
+            if (expression.isConstant()) {
+                validateCoefficient(expression.evaluate(null), timeScale);
+            }
+            return expression;
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            String english = timeScale ? "Time scale" : "Amplitude";
+            String chinese = timeScale ? "倍速系数" : "幅度系数";
+            throw invalidAxis(curve, axis, english + " · " + e.getMessage(), chinese + " · " + e.getMessage());
+        }
+    }
+
+    static double validateCoefficient(double value, boolean timeScale) {
+        if (timeScale && !(value > 0d)) {
+            throw new IllegalArgumentException("Time scale must be greater than zero");
+        }
+        return value;
     }
 
     private static List<WeightedPivot> resolvePivots(Curve<?> curve, Axis axis, List<PivotWeight> weights,

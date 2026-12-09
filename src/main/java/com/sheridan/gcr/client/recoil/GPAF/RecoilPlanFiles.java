@@ -269,12 +269,18 @@ final class RecoilPlanFiles {
     }
 
     static Project decodeProject(JsonObject json) {
-        RecoilPlan plan = decode(json);
-        ProjectVariables variables = GSON.fromJson(json.get(VARIABLE_POOL), ProjectVariables.class);
-        return new Project(plan, variables == null ? ProjectVariables.EMPTY : variables);
+        ProjectVariables variables = json == null ? null : GSON.fromJson(json.get(VARIABLE_POOL), ProjectVariables.class);
+        if (variables == null) {
+            variables = ProjectVariables.EMPTY;
+        }
+        return new Project(RecoilPlan.compile(decodeDefinition(json), variables.registry()), variables);
     }
 
     static RecoilPlan decode(JsonObject json) {
+        return decodeProject(json).plan();
+    }
+
+    private static RecoilDefinition decodeDefinition(JsonObject json) {
         if (json != null && json.has("version")) {
             int version = json.get("version").getAsInt();
             if (version == 1) {
@@ -293,7 +299,7 @@ final class RecoilPlanFiles {
                 migrateV5(json);
             }
         }
-        return RecoilPlan.compile(GSON.fromJson(json, RecoilDefinition.class));
+        return GSON.fromJson(json, RecoilDefinition.class);
     }
 
     private static void migrateV1(JsonObject json) {

@@ -84,11 +84,25 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
 
     public record AxisCurve(boolean enabled, boolean visible, List<Node> nodes, int order, List<PivotWeight> pivotWeights,
                             Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
-                            Timing timing, Variables variables, float ballisticGain) implements CurveAxis {
+                            Timing timing, Variables variables, float ballisticGain, Coefficients coefficients) implements CurveAxis {
         public AxisCurve {
             nodes = List.copyOf(nodes);
             pivotWeights = List.copyOf(pivotWeights);
+            coefficients = coefficients == null ? Coefficients.LEGACY : coefficients;
         }
+
+        public AxisCurve(boolean enabled, boolean visible, List<Node> nodes, int order, List<PivotWeight> pivotWeights,
+                         Interpolation interpolation, EventPolicy eventPolicy, float decayPerSecond,
+                         Timing timing, Variables variables, float ballisticGain) {
+            this(enabled, visible, nodes, order, pivotWeights, interpolation, eventPolicy, decayPerSecond,
+                    timing, variables, ballisticGain, Coefficients.LEGACY);
+        }
+    }
+
+    public record Coefficients(String amplitude, String timeScale) {
+        public static final Coefficients DEFAULT = new Coefficients("1", "1");
+        // A missing amplitude in old projects continues to use their authored gain settings.
+        private static final Coefficients LEGACY = new Coefficients(null, "1");
     }
 
     // In SHOT_INTERVAL mode, active and recovery lengths are given separately in shot intervals.

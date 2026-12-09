@@ -11,6 +11,11 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+    mavenCentral {
+        content {
+            includeModule 'net.objecthunter', 'exp4j'
+        }
+    }
     maven {
         url "https://cursemaven.com"
     }
@@ -103,9 +108,14 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 configurations {
     jmeBundled
+    gpafBundled
 }
 
 dependencies {
+    gpafBundled 'net.objecthunter:exp4j:0.4.8'
+    implementation 'net.objecthunter:exp4j:0.4.8'
+    additionalRuntimeClasspath 'net.objecthunter:exp4j:0.4.8'
+
     jmeBundled("org.jmonkeyengine:jme3-core:3.7.0-stable") {
         exclude group: 'com.google.code.gson', module: 'gson'
     }
@@ -135,8 +145,9 @@ dependencies {
 
 tasks.named("shadowJar") {
     archiveClassifier.set("")
-    configurations = [project.configurations.jmeBundled]
+    configurations = [project.configurations.jmeBundled, project.configurations.gpafBundled]
     relocate 'com.jme3', "${mod_id}.shadowed.jme3"
+    relocate 'net.objecthunter.exp4j', "${mod_id}.shadowed.exp4j"
 }
 
 tasks.named("jar") {

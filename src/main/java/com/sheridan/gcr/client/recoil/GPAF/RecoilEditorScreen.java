@@ -8,14 +8,17 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sheridan.gcr.Client;
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
 import com.sheridan.gcr.client.recoil.GPAF.curve.CurveAxis;
+import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
 import com.sheridan.gcr.items.GunItem;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -49,7 +52,7 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
 
 @OnlyIn(Dist.CLIENT)
 final class RecoilEditorScreen extends Screen {
-    private enum Panel { Node, Curve, Gain, Pivot, LocalAliases, GlobalAliases }
+    private enum Panel { Node, Curve, Coefficients, Pivot, LocalAliases, GlobalAliases }
     private static final int MAX_STEPS = 32;
     private static final Axis[] AXES = Axis.values();
 
@@ -177,6 +180,7 @@ final class RecoilEditorScreen extends Screen {
                 button(text("Apply", "应用"), this::applyToWeapon),
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Variables", "变量池"), this::openVariables),
+                button(optionLabel(Panel.GlobalAliases), () -> selectPanel(Panel.GlobalAliases)),
                 button(text("Save", "保存"), this::save),
                 button(text("Projects", "工程列表"), this::onClose));
         var name = label(projectName);
@@ -213,7 +217,7 @@ final class RecoilEditorScreen extends Screen {
         left.addChildren(controls, viewControls, curveTools(), graph);
 
         UIElement right = new UIElement().layout(l -> l.width(127).gapAll(4));
-        Panel[] panels = Panel.values();
+        Panel[] panels = Arrays.stream(Panel.values()).filter(value -> value != Panel.GlobalAliases).toArray(Panel[]::new);
         panelSelector = option(panels, panel, value -> {
             panel = value;
             rebuildInspector();
@@ -275,7 +279,7 @@ final class RecoilEditorScreen extends Screen {
         nodeTime = null;
         nodeValue = null;
         inspector.clearAllChildren();
-        axisSelector.setDisplay(hasCurve() && (panel == Panel.Curve || panel == Panel.Gain));
+        axisSelector.setDisplay(hasCurve() && (panel == Panel.Curve || panel == Panel.Coefficients));
         axisSelector.setSelected(axis, false);
         if (panel == Panel.Pivot) {
             buildPivotInspector();
@@ -370,15 +374,17 @@ final class RecoilEditorScreen extends Screen {
                     number(text("Active shots", "起效间隔数"), track.activeIntervals, .05f, 12f, v -> track.activeIntervals = v);
                     number(text("Return shots", "回正间隔数"), track.recoveryIntervals, .05f, 12f, v -> track.recoveryIntervals = v);
                 }
-            }
-            case Gain -> {
-                number(text("Gain", "增益"), track.gain, -8f, 8f, v -> track.gain = v);
-                number(text("Random", "随机幅度"), track.spread, -8f, 8f, v -> track.spread = v);
-                property(text("Distribution", "随机分布"), option(Distribution.values(), track.distribution, v -> track.distribution = v));
-                number(text("ADS gain", "瞄准增益"), track.adsGain, 0f, 4f, v -> track.adsGain = v);
                 if (axis == Axis.RX || axis == Axis.RY) {
                     number(text("Kick gain", "弹道增益"), track.ballisticGain, 0f, 1f, v -> track.ballisticGain = v);
                 }
+            }
+            case Coefficients -> {
+                var registry = variables.registry();
+                var aliases = new AliasResolver(registry, curve.aliases(), globalAliases);
+                coefficient(text("Amplitude", "幅度系数"), track.amplitude, false, aliases,
+                        source -> track.amplitude = source);
+                coefficient(text("Time scale", "倍速系数"), track.timeScale, true, aliases,
+                        source -> track.timeScale = source);
             }
             case Pivot, LocalAliases, GlobalAliases -> throw new AssertionError();
         }
@@ -616,9 +622,9 @@ final class RecoilEditorScreen extends Screen {
         var timing = new Timing(TimeMapping.NATIVE, .1f, 1f, 1f);
         var variables = new Variables(1f, 0f, Distribution.UNIFORM, 1f);
         var translation = new AxisCurve(false, false, nodes, order, List.of(), Interpolation.SMOOTH,
-                EventPolicy.SINGLE, 0f, timing, variables, 0f);
+                EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
         var rotation = new AxisCurve(true, true, nodes, order, List.of(ORIGIN_WEIGHT), Interpolation.SMOOTH,
-                EventPolicy.SINGLE, 0f, timing, variables, 0f);
+                EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
         var curve = new RecoilDefinition.Curve("curve_" + suffix, translation, translation, translation, rotation, rotation, rotation);
         curves.add(new CurveDraft(curve));
         curveIndex = curves.size() - 1;
@@ -1059,7 +1065,7 @@ final class RecoilEditorScreen extends Screen {
 
     private UIElement focusedTextField() {
         var focused = graph.getModularUI().getFocusedElement();
-        return focused instanceof TextField ? focused : null;
+        return focused instanceof TextField || focused instanceof TextArea ? focused : null;
     }
 
     private boolean trackEdit(BooleanSupplier input, UIElement textField) {
@@ -1137,7 +1143,7 @@ final class RecoilEditorScreen extends Screen {
 
     private RecoilPlan compile() {
         try {
-            RecoilPlan plan = RecoilPlan.compile(definition());
+            RecoilPlan plan = RecoilPlan.compile(definition(), variables.registry());
             refreshCurves();
             return plan;
         } catch (IllegalArgumentException e) {
@@ -1213,6 +1219,50 @@ final class RecoilEditorScreen extends Screen {
         status.setText(message);
     }
 
+    private void coefficient(String name, String source, boolean timeScale, AliasResolver aliases, Consumer<String> edit) {
+        var field = new TextArea();
+        field.setLines(Objects.toString(source, "").split("\\R", -1), false);
+        field.layout(l -> l.widthPercent(100).height(19));
+        field.textAreaStyle(s -> s.placeholder(Component.literal(text("Legacy gain", "旧版增益"))));
+        var preview = label("");
+        preview.textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP));
+        Runnable refresh = () -> {
+            String expression = String.join("\n", field.getValue());
+            if (source == null && expression.isEmpty()) {
+                preview.setText(text("Uses legacy gain settings", "使用旧版增益设置"));
+                return;
+            }
+            try {
+                var compiled = NumericExpression.compile(expression, aliases);
+                double value = RecoilPlan.validateCoefficient(compiled.evaluate(alias -> aliases.get(alias.name())), timeScale);
+                preview.setText(text("Preview · ", "预览 · ") + value);
+            } catch (RuntimeException e) {
+                preview.setText(Component.literal(text("Expression · ", "表达式 · ") + e.getMessage()).withColor(0xFFAAAA));
+            }
+        };
+        field.setLinesResponder(lines -> {
+            String expression = String.join("\n", lines);
+            edit.accept(source == null && expression.isEmpty() ? null : expression);
+            refresh.run();
+        });
+        var caption = label(name);
+        caption.layout(l -> l.flex(1).minWidth(0));
+        if (timeScale) {
+            caption.style(s -> s.tooltips(Component.literal(text("200 ms × 0.5 = 100 ms", "200 ms × 0.5 = 100 ms"))));
+        }
+        var expand = new Button().setText(text("Expand", "展开"));
+        expand.layout(l -> l.height(17));
+        expand.setOnClick(event -> {
+            boolean expanded = field.getSizeHeight() > 19;
+            field.layout(l -> l.height(expanded ? 19 : 75));
+            expand.setText(expanded ? text("Expand", "展开") : text("Collapse", "收起"));
+        });
+        preview.style(s -> s.tooltips(Component.literal(text("Click to refresh preview", "点击刷新预览"))));
+        preview.addEventListener(UIEvents.CLICK, event -> refresh.run());
+        inspector.addChildren(row().addChildren(caption, expand), field, preview);
+        refresh.run();
+    }
+
     private TextField number(String name, float value, float min, float max, Consumer<Float> edit) {
         TextField field = new TextField().setNumbersOnlyFloat(min, max);
         field.setText(Float.toString(value), false);
@@ -1246,7 +1296,7 @@ final class RecoilEditorScreen extends Screen {
         return switch ((Object) value) {
             case Panel.Node -> text("Node", "节点");
             case Panel.Curve -> text("Curve", "曲线");
-            case Panel.Gain -> text("Gain", "增益");
+            case Panel.Coefficients -> text("Coefficients", "系数");
             case Panel.Pivot -> text("Manage pivots", "枢轴管理");
             case Panel.LocalAliases -> text("Local aliases", "局部别名");
             case Panel.GlobalAliases -> text("Global aliases", "全局别名");
@@ -1261,8 +1311,6 @@ final class RecoilEditorScreen extends Screen {
             case EventPolicy.QUEUE -> text("Stack", "叠加");
             case TimeMapping.NATIVE -> text("Native", "固定时长");
             case TimeMapping.SHOT_INTERVAL -> text("Interval", "按射击间隔");
-            case Distribution.UNIFORM -> text("Uniform", "均匀");
-            case Distribution.GAUSSIAN -> text("Gaussian", "高斯");
             default -> value.name();
         };
     }
@@ -1352,11 +1400,10 @@ final class RecoilEditorScreen extends Screen {
         private float activeEnd;
         private float activeIntervals;
         private float recoveryIntervals;
-        private float gain;
-        private float spread;
-        private Distribution distribution;
-        private float adsGain;
+        private final Variables legacyVariables;
         private float ballisticGain;
+        private String amplitude;
+        private String timeScale;
 
         private AxisDraft(AxisCurve track) {
             enabled = track.enabled();
@@ -1372,12 +1419,10 @@ final class RecoilEditorScreen extends Screen {
             activeEnd = t.activeEnd();
             activeIntervals = t.activeIntervals();
             recoveryIntervals = t.recoveryIntervals();
-            Variables v = track.variables();
-            gain = v.gain();
-            spread = v.spread();
-            distribution = v.distribution();
-            adsGain = v.adsGain();
+            legacyVariables = track.variables();
             ballisticGain = track.ballisticGain();
+            amplitude = track.coefficients().amplitude();
+            timeScale = Objects.requireNonNullElse(track.coefficients().timeScale(), "1");
         }
 
         @Override
@@ -1394,7 +1439,7 @@ final class RecoilEditorScreen extends Screen {
             return new AxisCurve(enabled, visible, nodes, order, pivotWeights,
                     interpolation, policy, decay,
                     new Timing(mapping, activeEnd, activeIntervals, recoveryIntervals),
-                    new Variables(gain, spread, distribution, adsGain), ballisticGain);
+                    legacyVariables, ballisticGain, new Coefficients(amplitude, timeScale));
         }
     }
 
