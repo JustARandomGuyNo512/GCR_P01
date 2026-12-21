@@ -2,6 +2,7 @@ package com.sheridan.gcr.client.recoil;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
+import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
 import com.sheridan.gcr.client.recoil.test.DemoRecoilUpdater;
 
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +32,7 @@ public class RecoilHandler {
     }
 
     public void onShoot(Player player) {
+        RecoilVariableProviders.onShoot();
         if (recoilUpdater != null) {
             try {
                 recoilUpdater.onShoot(player);
