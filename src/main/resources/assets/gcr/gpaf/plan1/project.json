@@ -124,15 +124,19 @@
             "value": 0.0
           },
           {
-            "time": 0.07728717,
-            "value": 0.12737672
+            "time": 0.057987496,
+            "value": 0.1522725
           },
           {
-            "time": 0.30051756,
-            "value": -0.008596333
+            "time": 0.13014024,
+            "value": 0.1405878
           },
           {
-            "time": 0.67177874,
+            "time": 0.27875522,
+            "value": -0.008023547
+          },
+          {
+            "time": 0.46499193,
             "value": 0.0
           }
         ],
@@ -155,7 +159,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "a1*0.01",
+          "amplitude": "0.8 + rand1*0.1 + rand3*0.1",
           "timeScale": "1"
         }
       },
@@ -405,7 +409,7 @@
           },
           {
             "time": 0.36510247,
-            "value": -0.2108312
+            "value": -0.14222151
           },
           {
             "time": 0.49,
@@ -434,7 +438,7 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.6,
+        "ballisticGain": 1.0,
         "coefficients": {
           "timeScale": "1"
         }
@@ -531,20 +535,20 @@
             "value": 0.0
           },
           {
-            "time": 0.014193381,
-            "value": 0.01131499
+            "time": 0.014310799,
+            "value": 0.016972482
           },
           {
             "time": 0.029705273,
-            "value": -0.009197311
+            "value": -0.013795966
           },
           {
             "time": 0.053111613,
-            "value": 0.006466628
+            "value": 0.009699943
           },
           {
             "time": 0.078733936,
-            "value": -0.0043489486
+            "value": -0.0065234234
           },
           {
             "time": 0.12236113,
@@ -570,7 +574,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "amplitude": "rand2*2 - 1",
+          "timeScale": "sqrt(rpm)"
         }
       },
       "ty": {
@@ -617,15 +622,11 @@
             "value": 0.0
           },
           {
-            "time": 0.05162984,
-            "value": 0.12510641
+            "time": 0.03437208,
+            "value": 0.12543656
           },
           {
-            "time": 0.10088512,
-            "value": -0.022105636
-          },
-          {
-            "time": 0.14433058,
+            "time": 0.10098612,
             "value": 0.0
           }
         ],
@@ -648,7 +649,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "timeScale": "sqrt(rpm)"
         }
       },
       "rx": {
@@ -775,22 +776,34 @@
     {
       "id": "roll_z",
       "tx": {
-        "enabled": false,
-        "visible": false,
+        "enabled": true,
+        "visible": true,
         "nodes": [
           {
             "time": 0.0,
             "value": 0.0
           },
           {
-            "time": 0.5785283,
+            "time": 0.027590677,
+            "value": 0.028157232
+          },
+          {
+            "time": 0.117917426,
+            "value": -0.008492932
+          },
+          {
+            "time": 0.20770514,
+            "value": 0.0058997488
+          },
+          {
+            "time": 0.34775287,
             "value": 0.0
           }
         ],
         "order": 15,
         "pivotWeights": [],
         "interpolation": "SMOOTH",
-        "eventPolicy": "QUEUE",
+        "eventPolicy": "SINGLE",
         "decayPerSecond": 5.0,
         "timing": {
           "mapping": "NATIVE",
@@ -806,7 +819,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "timeScale": "rpm"
         }
       },
       "ty": {
@@ -818,7 +831,7 @@
             "value": 0.0
           },
           {
-            "time": 0.6680341,
+            "time": 0.30607304,
             "value": 0.0
           }
         ],
@@ -1016,6 +1029,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
+          "amplitude": "0.7 + (rand1*0.3 +\nrand2 * 0.3)",
           "timeScale": "1"
         }
       }
@@ -1066,8 +1080,8 @@
             "value": 0.0
           },
           {
-            "time": 0.04031909,
-            "value": -0.01477576
+            "time": 0.032884914,
+            "value": -0.020430822
           },
           {
             "time": 0.0715103,
@@ -1101,7 +1115,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "timeScale": "rpm"
         }
       },
       "tz": {
@@ -1192,7 +1206,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "timeScale": "rpm"
         }
       },
       "ry": {
@@ -1248,7 +1262,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "amplitude": "rand3 * 0.5 + \nrand1 * 0.5 + 0.25",
+          "timeScale": "rpm"
         }
       },
       "rz": {
@@ -1652,8 +1667,8 @@
             "value": 0.0
           },
           {
-            "time": 0.013544265,
-            "value": 0.2522416
+            "time": 0.013334211,
+            "value": 0.25224158
           },
           {
             "time": 0.055555012,
@@ -1664,7 +1679,7 @@
             "value": 0.14326406
           },
           {
-            "time": 0.21525753,
+            "time": 0.21861838,
             "value": 0.0
           }
         ],
@@ -1696,7 +1711,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "amplitude": "rand3 * 2 - 1",
+          "timeScale": "rpm"
         }
       },
       "ry": {
@@ -1752,7 +1768,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "1"
+          "amplitude": "rand1 * 2 - 1",
+          "timeScale": "rpm"
         }
       },
       "rz": {
@@ -1807,36 +1824,24 @@
   ],
   "globalAliases": [
     {
-      "name": "a1",
-      "namespace": "CONST",
-      "variableName": "test1"
+      "name": "rand1",
+      "namespace": "GCR",
+      "variableName": "shotRand1"
+    },
+    {
+      "name": "rand2",
+      "namespace": "GCR",
+      "variableName": "shotRand2"
+    },
+    {
+      "name": "rand3",
+      "namespace": "GCR",
+      "variableName": "shotRand3"
+    },
+    {
+      "name": "rpm",
+      "namespace": "GCR",
+      "variableName": "rpmRatio"
     }
-  ],
-  "variablePool": {
-    "inline": [
-      {
-        "name": "test1",
-        "description": "",
-        "defaultValue": 123.0,
-        "source": "INLINE"
-      },
-      {
-        "name": "test2",
-        "description": "",
-        "defaultValue": 250.0,
-        "source": "INLINE"
-      }
-    ],
-    "params": [
-      {
-        "definition": {
-          "name": "recoilControl",
-          "description": "",
-          "defaultValue": 1.0,
-          "source": "PARAM"
-        },
-        "bindingId": "demoScale"
-      }
-    ]
-  }
+  ]
 }

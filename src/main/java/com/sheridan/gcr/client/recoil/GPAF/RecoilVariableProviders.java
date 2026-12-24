@@ -32,27 +32,24 @@ public final class RecoilVariableProviders {
                         new VariableDefinition("adsProgress", "Current aim-down-sights progress.", 0.0, 0.0, 1.0,
                                 VariableDefinition.Source.PROGRAMMATIC),
                         Client::getAimingProgress, "com.sheridan.gcr.Client.getAimingProgress()"),
+                new ProgrammaticVariableProvider.Binding(
+                        new VariableDefinition("rpmRatio", "Ratio of 600 RPM to the current weapon RPM.", 1.0, 0.0, null,
+                                VariableDefinition.Source.PROGRAMMATIC),
+                        RecoilVariableProviders::rpmRatio, RecoilVariableProviders.class.getName() + ".rpmRatio()"),
+                new ProgrammaticVariableProvider.Binding(
+                        new VariableDefinition("shootCount", "Number of consecutive shots fired.", 0.0, 0.0, null,
+                                VariableDefinition.Source.PROGRAMMATIC),
+                        () -> Client.WEAPON_STATUS.fireCount, "com.sheridan.gcr.Client.WEAPON_STATUS.fireCount"),
                 shotBinding("shotRand1", () -> shotRandoms.shotRand1()),
                 shotBinding("shotRand2", () -> shotRandoms.shotRand2()),
                 shotBinding("shotRand3", () -> shotRandoms.shotRand3()))));
-        register(new ProgrammaticVariableProvider("DEMO", List.of(
-                new ProgrammaticVariableProvider.Binding(
-                        new VariableDefinition("clockPhase", "Phase of a ten-second clock cycle.", 0.0, 0.0, 1.0,
-                                VariableDefinition.Source.PROGRAMMATIC),
-                        () -> Math.floorMod(System.currentTimeMillis(), 10_000L) / 10_000.0,
-                        "Math.floorMod(System.currentTimeMillis(), 10_000L) / 10_000.0"),
-                new ProgrammaticVariableProvider.Binding(
-                        new VariableDefinition("pi", "Circle constant.", Math.PI, null, null,
-                                VariableDefinition.Source.PROGRAMMATIC),
-                        () -> Math.PI,
-                        "Math.PI"))));
-        registerParamBinding(new ParamVariableProvider.Binding("demoScale", "Read the scale from demo data.",
-                "data.getScale()"));
-        registerParamBinding(new ParamVariableProvider.Binding("demoOffset", "Read the offset from demo data.",
-                "data.getOffset()"));
     }
 
     private RecoilVariableProviders() {}
+
+    public static double rpmRatio() {
+        return Client.WEAPON_STATUS.getFireIntervalNanos() / 100_000_000.0;
+    }
 
     private static ProgrammaticVariableProvider.Binding shotBinding(String name, DoubleSupplier value) {
         return new ProgrammaticVariableProvider.Binding(

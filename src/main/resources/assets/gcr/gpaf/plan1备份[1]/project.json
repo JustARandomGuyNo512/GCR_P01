@@ -67,7 +67,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": true,
@@ -107,7 +110,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": true,
@@ -118,15 +124,19 @@
             "value": 0.0
           },
           {
-            "time": 0.06086512,
-            "value": 0.0850282
+            "time": 0.057987496,
+            "value": 0.1522725
           },
           {
-            "time": 0.38800406,
-            "value": -0.0039646537
+            "time": 0.13014024,
+            "value": 0.1405878
           },
           {
-            "time": 0.5956786,
+            "time": 0.27875522,
+            "value": -0.008023547
+          },
+          {
+            "time": 0.46499193,
             "value": 0.0
           }
         ],
@@ -147,7 +157,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": false,
@@ -184,7 +197,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": false,
@@ -221,7 +237,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -258,7 +277,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.75
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -293,7 +315,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": false,
@@ -325,7 +350,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": false,
@@ -357,7 +385,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": true,
@@ -377,7 +408,7 @@
           },
           {
             "time": 0.36510247,
-            "value": -0.2108312
+            "value": -0.14222151
           },
           {
             "time": 0.49,
@@ -406,7 +437,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.6
+        "ballisticGain": 1.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": false,
@@ -443,7 +477,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.6
+        "ballisticGain": 0.6,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -480,7 +517,10 @@
           "distribution": "UNIFORM",
           "adsGain": 0.55
         },
-        "ballisticGain": 0.6
+        "ballisticGain": 0.6,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -531,7 +571,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": false,
@@ -563,7 +606,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": true,
@@ -574,15 +620,11 @@
             "value": 0.0
           },
           {
-            "time": 0.048679642,
-            "value": 0.12665252
+            "time": 0.034137245,
+            "value": 0.1250822
           },
           {
-            "time": 0.10088512,
-            "value": -0.022105636
-          },
-          {
-            "time": 0.14433058,
+            "time": 0.10098612,
             "value": 0.0
           }
         ],
@@ -603,7 +645,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": false,
@@ -640,7 +685,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": false,
@@ -677,7 +725,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -714,7 +765,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -749,7 +803,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": false,
@@ -781,7 +838,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": false,
@@ -813,7 +873,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": false,
@@ -850,7 +913,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": false,
@@ -887,7 +953,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": true,
@@ -944,7 +1013,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -979,7 +1051,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": true,
@@ -1023,7 +1098,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": false,
@@ -1055,7 +1133,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": true,
@@ -1108,7 +1189,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": true,
@@ -1161,7 +1245,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -1198,7 +1285,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -1233,7 +1323,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": true,
@@ -1277,7 +1370,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": false,
@@ -1309,7 +1405,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": false,
@@ -1346,7 +1445,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": false,
@@ -1383,7 +1485,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -1420,7 +1525,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     },
     {
@@ -1455,7 +1563,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ty": {
         "enabled": false,
@@ -1487,7 +1598,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "tz": {
         "enabled": false,
@@ -1523,7 +1637,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rx": {
         "enabled": true,
@@ -1576,7 +1693,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "ry": {
         "enabled": true,
@@ -1629,7 +1749,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       },
       "rz": {
         "enabled": false,
@@ -1674,7 +1797,10 @@
           "distribution": "UNIFORM",
           "adsGain": 1.0
         },
-        "ballisticGain": 0.0
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "timeScale": "1"
+        }
       }
     }
   ]
