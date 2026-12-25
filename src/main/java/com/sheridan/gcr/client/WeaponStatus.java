@@ -10,6 +10,7 @@ import com.sheridan.gcr.client.model.modular.ModuleModelRegister;
 import com.sheridan.gcr.client.recoil.IRecoilUpdater;
 import com.sheridan.gcr.client.recoil.RecoilData;
 import com.sheridan.gcr.client.recoil.RecoilHandler;
+import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
 import com.sheridan.gcr.client.render.GunPoseHandler;
 import com.sheridan.gcr.client.render.ModuleRenderNode;
 import com.sheridan.gcr.client.screen.ldlib2Remake.GunModifyScreen;
@@ -182,6 +183,7 @@ public class WeaponStatus {
             String id = gun.getIdentityID(itemStack);
             boolean reInitModules = false;
             if (!Objects.equals(id, identityID)) {
+                RecoilVariableProviders.onGunEquip(RecoilHandler.INSTANCE.getRecoilUpdater());
                 identityID = id;
                 reInitModules = true;
             }

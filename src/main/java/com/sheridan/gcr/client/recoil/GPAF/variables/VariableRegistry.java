@@ -30,6 +30,11 @@ public final class VariableRegistry {
         return List.copyOf(namespaces.keySet());
     }
 
+    public boolean contains(String namespace, String name) {
+        Entry entry = namespaces.get(namespace);
+        return entry != null && entry.byName().containsKey(name);
+    }
+
     public VariableProvider provider(String namespace) {
         return entry(namespace).provider();
     }

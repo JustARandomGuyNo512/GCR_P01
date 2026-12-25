@@ -105,8 +105,12 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
     }
 
     void testShot(Player player, ItemStack stack, IGun gun, long now, long interval) {
-        RecoilVariableProviders.onShoot();
         testLatest = recordShot(testLatest, player, stack, gun, now, interval);
+    }
+
+    void clearShots() {
+        latest = null;
+        testLatest = null;
     }
 
     void clearTest() {

@@ -55,7 +55,7 @@ public final class ProgrammaticVariableProvider implements VariableProvider {
         return binding(name).javaExpression();
     }
 
-    private Binding binding(String name) {
+    public Binding binding(String name) {
         Binding binding = bindings.get(name);
         if (binding == null) {
             throw new IllegalArgumentException("Unknown variable: " + namespace + "." + name);

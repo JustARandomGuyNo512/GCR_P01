@@ -32,6 +32,17 @@
         "z": 0.0
       },
       "boneName": "ROLL_HEIGHT"
+    },
+    {
+      "id": "pivot_3",
+      "name": "枪托",
+      "type": "BONE",
+      "offset": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "boneName": "SHOULDER"
     }
   ],
   "curves": [
@@ -159,7 +170,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "0.8 + rand1*0.1 + rand3*0.1",
+          "amplitude": "0.9 + rand1*0.1 + rand3*0.1",
           "timeScale": "1"
         }
       },
@@ -1073,7 +1084,7 @@
       },
       "ty": {
         "enabled": true,
-        "visible": true,
+        "visible": false,
         "nodes": [
           {
             "time": 0.0,
@@ -1170,8 +1181,8 @@
             "value": 0.47535998
           },
           {
-            "time": 0.061975166,
-            "value": -0.12634297
+            "time": 0.058434263,
+            "value": -0.13560224
           },
           {
             "time": 0.0947825,
@@ -1211,7 +1222,7 @@
       },
       "ry": {
         "enabled": true,
-        "visible": true,
+        "visible": false,
         "nodes": [
           {
             "time": 0.0,
@@ -1820,6 +1831,530 @@
           "timeScale": "1"
         }
       }
+    },
+    {
+      "id": "rand_rot_slow",
+      "tx": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 70,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "ty": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 70,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "tz": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 70,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "rx": {
+        "enabled": true,
+        "visible": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.14531347,
+            "value": -0.5
+          },
+          {
+            "time": 0.6107235,
+            "value": 0.0
+          }
+        ],
+        "order": 21,
+        "pivotWeights": [
+          {
+            "pivotId": "pivot_1",
+            "coefficient": 0.6666667
+          },
+          {
+            "pivotId": "origin",
+            "coefficient": 0.33333334
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "QUEUE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 1.0,
+        "coefficients": {
+          "amplitude": "noisex1*2 - 1",
+          "timeScale": "1"
+        }
+      },
+      "ry": {
+        "enabled": true,
+        "visible": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.14743897,
+            "value": 0.5
+          },
+          {
+            "time": 0.61171335,
+            "value": 0.0
+          }
+        ],
+        "order": 21,
+        "pivotWeights": [
+          {
+            "pivotId": "pivot_1",
+            "coefficient": 0.6666667
+          },
+          {
+            "pivotId": "origin",
+            "coefficient": 0.33333334
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "QUEUE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 1.0,
+        "coefficients": {
+          "amplitude": "noisey1*2 - 1",
+          "timeScale": "1"
+        }
+      },
+      "rz": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 70,
+        "pivotWeights": [
+          {
+            "pivotId": "origin",
+            "coefficient": 1.0
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      }
+    },
+    {
+      "id": "rot_rand_fast",
+      "tx": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 80,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "ty": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 80,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "tz": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 80,
+        "pivotWeights": [],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      },
+      "rx": {
+        "enabled": true,
+        "visible": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.017991804,
+            "value": -0.46166664
+          },
+          {
+            "time": 0.12477051,
+            "value": 0.0
+          }
+        ],
+        "order": 12,
+        "pivotWeights": [
+          {
+            "pivotId": "origin",
+            "coefficient": 1.0
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "QUEUE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 1.0,
+        "coefficients": {
+          "amplitude": "noisex2*2-1",
+          "timeScale": "1"
+        }
+      },
+      "ry": {
+        "enabled": true,
+        "visible": true,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.017641393,
+            "value": 0.45
+          },
+          {
+            "time": 0.12477051,
+            "value": 0.0
+          }
+        ],
+        "order": 12,
+        "pivotWeights": [
+          {
+            "pivotId": "origin",
+            "coefficient": 1.0
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "QUEUE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 1.0,
+        "coefficients": {
+          "amplitude": "noisey2*2-1",
+          "timeScale": "1"
+        }
+      },
+      "rz": {
+        "enabled": false,
+        "visible": false,
+        "nodes": [
+          {
+            "time": 0.0,
+            "value": 0.0
+          },
+          {
+            "time": 0.1,
+            "value": 0.0
+          },
+          {
+            "time": 0.2,
+            "value": 0.0
+          }
+        ],
+        "order": 80,
+        "pivotWeights": [
+          {
+            "pivotId": "origin",
+            "coefficient": 1.0
+          }
+        ],
+        "interpolation": "SMOOTH",
+        "eventPolicy": "SINGLE",
+        "decayPerSecond": 0.0,
+        "timing": {
+          "mapping": "NATIVE",
+          "activeEnd": 0.1,
+          "activeIntervals": 1.0,
+          "recoveryIntervals": 1.0
+        },
+        "variables": {
+          "gain": 1.0,
+          "spread": 0.0,
+          "distribution": "UNIFORM",
+          "adsGain": 1.0
+        },
+        "ballisticGain": 0.0,
+        "coefficients": {
+          "amplitude": "1",
+          "timeScale": "1"
+        }
+      }
     }
   ],
   "globalAliases": [
@@ -1842,6 +2377,36 @@
       "name": "rpm",
       "namespace": "GCR",
       "variableName": "rpmRatio"
+    },
+    {
+      "name": "noisey1",
+      "namespace": "GCR",
+      "variableName": "noiseRandY1"
+    },
+    {
+      "name": "noisex1",
+      "namespace": "GCR",
+      "variableName": "noiseRandX1"
+    },
+    {
+      "name": "noisey2",
+      "namespace": "GCR",
+      "variableName": "noiseRandY2"
+    },
+    {
+      "name": "noisex2",
+      "namespace": "GCR",
+      "variableName": "noiseRandX2"
     }
-  ]
+  ],
+  "variablePool": {
+    "inline": [],
+    "params": [],
+    "data": {
+      "X2HZ": 6.0,
+      "X1HZ": 2.5,
+      "Y1HZ": 2.5,
+      "Y2HZ": 6.0
+    }
+  }
 }

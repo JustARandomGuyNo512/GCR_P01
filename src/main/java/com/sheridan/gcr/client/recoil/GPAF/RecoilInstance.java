@@ -15,6 +15,7 @@ public final class RecoilInstance {
     private static final int MAX_EVENTS_PER_AXIS = 64;
 
     private final RecoilPlan plan;
+    private final RecoilShot shot;
     private final List<List<Event>> events;
 
     private record Event(long startNanos, double activeSeconds, double durationSeconds, double timeScale, double gain) {}
@@ -42,12 +43,13 @@ public final class RecoilInstance {
     }
 
     public RecoilInstance(RecoilPlan plan) {
-        this(plan, plan.channels().stream().<List<Event>>map(channel -> List.of()).toList());
+        this(plan, plan.channels().stream().<List<Event>>map(channel -> List.of()).toList(), RecoilShot.EMPTY);
     }
 
-    private RecoilInstance(RecoilPlan plan, List<List<Event>> events) {
+    private RecoilInstance(RecoilPlan plan, List<List<Event>> events, RecoilShot shot) {
         this.plan = plan;
         this.events = events;
+        this.shot = shot;
     }
 
     public RecoilPlan plan() {
@@ -59,9 +61,11 @@ public final class RecoilInstance {
         List<RecoilPlan.Channel> channels = plan.channels();
         var next = new ArrayList<List<Event>>(channels.size());
         var random = new Random(seed);
+        RecoilShot current = plan.nextShot(shot, now, intervalSeconds, seed);
         var values = new HashMap<VariableKey, Double>();
         ToDoubleFunction<AliasDefinition> variableValue = alias -> values.computeIfAbsent(
-                new VariableKey(alias.namespace(), alias.variableName()), key -> plan.value(key.namespace(), key.name()));
+                new VariableKey(alias.namespace(), alias.variableName()),
+                key -> plan.value(key.namespace(), key.name(), current));
         for (int i = 0; i < channels.size(); i++) {
             var channel = channels.get(i);
             AxisCurve track = channel.track();
@@ -81,7 +85,8 @@ public final class RecoilInstance {
             queue.add(event);
             next.add(List.copyOf(queue));
         }
-        return new RecoilInstance(plan, List.copyOf(next));
+        RecoilVariableProviders.publish(current);
+        return new RecoilInstance(plan, List.copyOf(next), current);
     }
 
     private static Event newEvent(RecoilPlan.Channel channel, long now, double interval, float ads, Random random,

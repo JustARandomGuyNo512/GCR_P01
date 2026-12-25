@@ -32,10 +32,11 @@ public class RecoilHandler {
     }
 
     public void onShoot(Player player) {
-        RecoilVariableProviders.onShoot();
-        if (recoilUpdater != null) {
+        IRecoilUpdater updater = recoilUpdater;
+        RecoilVariableProviders.onShoot(updater);
+        if (updater != null) {
             try {
-                recoilUpdater.onShoot(player);
+                updater.onShoot(player);
             } catch (Exception ignored) {}
         }
     }

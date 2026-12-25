@@ -31,15 +31,21 @@ public final class ParamVariableProvider implements VariableProvider {
         }
     }
 
+    private final String namespace;
     private final List<VariableDefinition> definitions;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Map<String, Binding> bindings = new LinkedHashMap<>();
 
     public ParamVariableProvider(List<Entry> entries, List<Binding> bindings) {
+        this(NAMESPACE, entries, bindings);
+    }
+
+    public ParamVariableProvider(String namespace, List<Entry> entries, List<Binding> bindings) {
+        this.namespace = namespace;
         for (Entry entry : entries) {
             String name = entry.definition().name();
             if (this.entries.putIfAbsent(name, entry) != null) {
-                throw new IllegalArgumentException("Duplicate variable: " + NAMESPACE + "." + name);
+                throw new IllegalArgumentException("Duplicate variable: " + namespace + "." + name);
             }
         }
         definitions = this.entries.values().stream().map(Entry::definition).toList();
@@ -52,7 +58,7 @@ public final class ParamVariableProvider implements VariableProvider {
 
     @Override
     public String namespace() {
-        return NAMESPACE;
+        return namespace;
     }
 
     @Override
@@ -73,20 +79,20 @@ public final class ParamVariableProvider implements VariableProvider {
         }
         Binding binding = bindings.get(id);
         if (binding == null) {
-            throw new IllegalStateException("Parameter binding unavailable for " + NAMESPACE + "." + name + ": " + id);
+            throw new IllegalStateException("Parameter binding unavailable for " + namespace + "." + name + ": " + id);
         }
         return binding.javaExpression();
     }
 
     @Override
     public boolean canAddCustomVariable() {
-        return true;
+        return NAMESPACE.equals(namespace);
     }
 
     private Entry entry(String name) {
         Entry entry = entries.get(name);
         if (entry == null) {
-            throw new IllegalArgumentException("Unknown variable: " + NAMESPACE + "." + name);
+            throw new IllegalArgumentException("Unknown variable: " + namespace + "." + name);
         }
         return entry;
     }

@@ -3,6 +3,7 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
+import com.sheridan.gcr.client.recoil.GPAF.variables.ProgrammaticVariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 
 import java.util.ArrayList;
@@ -52,8 +53,16 @@ public final class RecoilPlan {
         return channels;
     }
 
-    double value(String namespace, String name) {
+    double value(String namespace, String name, RecoilShot shot) {
+        if (variables.provider(namespace) instanceof ProgrammaticVariableProvider provider
+                && provider.binding(name).value() instanceof RecoilVariableProviders.ShotReader reader) {
+            return reader.read(shot, shot.time());
+        }
         return variables.get(namespace, name);
+    }
+
+    RecoilShot nextShot(RecoilShot previous, long now, double intervalSeconds, long seed) {
+        return previous.next(now, intervalSeconds, seed, variables);
     }
 
     public static RecoilPlan compile(RecoilDefinition definition) {

@@ -198,7 +198,13 @@ final class RecoilVariablesScreen extends Screen {
             property(text("Maximum", "最大值"), wrappedLabel(definition.maxValue().toString()));
         }
         property(text("Java export", "Java 导出"), wrappedLabel(resolved(() -> registry.transform(namespace, selected))));
-        if (canEdit()) {
+        if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
+            details.addChild(row().addChildren(button(text("Edit", "编辑"), () -> startEdit(definition)),
+                    button(text("Reset", "重置"), () -> {
+                        updateVariables(variables.withData(selected, null));
+                        showSelection();
+                    })));
+        } else if (canEdit()) {
             details.addChild(row().addChildren(button(text("Edit", "编辑"), () -> startEdit(definition)),
                     button(text("Delete", "删除"), this::deleteVariable)));
         }
@@ -225,6 +231,10 @@ final class RecoilVariablesScreen extends Screen {
         var name = input(draft.name(), "");
         var value = input(draft.value(), "");
         var description = input(draft.description(), text("Optional", "可留空"));
+        if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
+            name.setActive(false);
+            description.setActive(false);
+        }
         String title = draft.existing() == null ? text("New variable", "新变量") : namespace + "." + draft.existing().name();
         details.addChild(wrappedLabel(title));
         property(text("Name", "名称"), name);
@@ -238,6 +248,11 @@ final class RecoilVariablesScreen extends Screen {
     private void applyForm() {
         Draft draft = form.draft();
         try {
+            if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
+                updateVariables(variables.withData(selected, number(draft.value())));
+                showSelection();
+                return;
+            }
             String name = draft.name().strip();
             if (name.isEmpty()) {
                 throw new IllegalArgumentException(text("Enter a variable name.", "请输入变量名称。"));
