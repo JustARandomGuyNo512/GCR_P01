@@ -2359,6 +2359,7 @@
       }
     }
   ],
+  "cameraCurves": [],
   "globalAliases": [
     {
       "name": "rand1",
@@ -2410,12 +2411,12 @@
     "inline": [],
     "params": [],
     "data": {
-      "Y1HZ": 2.5,
       "Y2HZ": 8.5,
-      "X1HZ": 2.5,
-      "X2HZ": 8.5,
+      "Y1HZ": 2.5,
+      "randHeatDec": 0.1,
       "randHeatInc": 0.15,
-      "randHeatDec": 0.2
+      "X2HZ": 8.5,
+      "X1HZ": 2.5
     }
   }
 }

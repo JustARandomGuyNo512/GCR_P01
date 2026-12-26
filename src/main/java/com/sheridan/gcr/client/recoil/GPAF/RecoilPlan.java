@@ -33,12 +33,20 @@ public final class RecoilPlan {
     private final VariableRegistry variables;
     private final List<Channel> channels;
     private final List<Group> groups;
+    private final List<Integer> cameraSpeedChannels;
+    private final List<Integer> cameraTransformChannels;
+    private final List<Group> cameraGroups;
 
-    private RecoilPlan(RecoilDefinition definition, VariableRegistry variables, List<Channel> channels, List<Group> groups) {
+    private RecoilPlan(RecoilDefinition definition, VariableRegistry variables, List<Channel> channels,
+                       List<Group> groups, List<Integer> cameraSpeedChannels,
+                       List<Integer> cameraTransformChannels, List<Group> cameraGroups) {
         this.definition = definition;
         this.variables = variables;
         this.channels = List.copyOf(channels);
         this.groups = List.copyOf(groups);
+        this.cameraSpeedChannels = List.copyOf(cameraSpeedChannels);
+        this.cameraTransformChannels = List.copyOf(cameraTransformChannels);
+        this.cameraGroups = List.copyOf(cameraGroups);
     }
 
     public RecoilDefinition definition() {
@@ -47,6 +55,18 @@ public final class RecoilPlan {
 
     public List<Group> groups() {
         return groups;
+    }
+
+    public List<Group> cameraGroups() {
+        return cameraGroups;
+    }
+
+    List<Integer> cameraSpeedChannels() {
+        return cameraSpeedChannels;
+    }
+
+    List<Integer> cameraTransformChannels() {
+        return cameraTransformChannels;
     }
 
     List<Channel> channels() {
@@ -126,28 +146,53 @@ public final class RecoilPlan {
                     "镜头模式最多可包含 " + MAX_CURVES + " 条曲线");
         }
         var cameraIds = new HashSet<String>();
-        for (Curve<AxisCurve> curve : cameraCurves) {
+        var cameraSpeedChannels = new ArrayList<Integer>();
+        var cameraTransformChannels = new ArrayList<Integer>();
+        var cameraByOrder = new TreeMap<Integer, List<Group>>();
+        for (RecoilDefinition.Curve curve : cameraCurves) {
             validateId(curve);
             if (!cameraIds.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
+            CameraTarget target = curve.cameraTarget() == null ? CameraTarget.VIEW_SPEED : curve.cameraTarget();
             var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases());
             for (Axis axis : Axis.values()) {
+                if (!target.allows(axis)) {
+                    continue;
+                }
                 AxisCurve track = curve.axis(axis);
                 validateAxis(curve, axis, track);
                 String amplitudeSource = track.coefficients().amplitude();
-                if (amplitudeSource != null) {
-                    coefficient(curve, axis, amplitudeSource, false, aliases);
-                }
-                coefficient(curve, axis, Objects.requireNonNullElse(track.coefficients().timeScale(), "1"),
+                var amplitude = amplitudeSource == null ? null : coefficient(curve, axis, amplitudeSource, false, aliases);
+                var timeScale = coefficient(curve, axis, Objects.requireNonNullElse(track.coefficients().timeScale(), "1"),
                         true, aliases);
-                resolvePivots(curve, axis, track.pivotWeights(), pivots);
+                if (!track.enabled()) {
+                    continue;
+                }
+                int channelIndex = channels.size();
+                channels.add(new Channel(axis, track, amplitude, timeScale));
+                switch (target) {
+                    case VIEW_SPEED -> cameraSpeedChannels.add(channelIndex);
+                    case VIEW_TRANSFORM -> cameraTransformChannels.add(channelIndex);
+                    case CAMERA_TRANSFORM -> {
+                        List<Group> groups = cameraByOrder.computeIfAbsent(track.order(), order -> new ArrayList<>());
+                        if (groups.isEmpty() || groups.getLast().target() != axis.target()) {
+                            groups.add(new Group(track.order(), axis.target(), List.of(), new ArrayList<>()));
+                        }
+                        groups.getLast().axisIndices().add(channelIndex);
+                    }
+                }
             }
         }
-        return new RecoilPlan(definition, variables, channels, byOrder.values().stream().flatMap(List::stream)
+        return new RecoilPlan(definition, variables, channels,
+                freezeGroups(byOrder), cameraSpeedChannels, cameraTransformChannels, freezeGroups(cameraByOrder));
+    }
+
+    private static List<Group> freezeGroups(TreeMap<Integer, List<Group>> byOrder) {
+        return byOrder.values().stream().flatMap(List::stream)
                 .map(group -> new Group(group.order(), group.target(), group.pivots(),
                         List.copyOf(group.axisIndices())))
-                .toList());
+                .toList();
     }
 
     private static NumericExpression coefficient(Curve<?> curve, Axis axis, String source, boolean timeScale,

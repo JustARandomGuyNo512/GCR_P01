@@ -2,6 +2,7 @@ package com.sheridan.gcr.client.recoil.GPAF;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
+import org.joml.Vector2f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -140,30 +141,77 @@ public final class RecoilInstance {
                 RecoilPlan.Channel channel = channels.get(index);
                 Axis axis = channel.axis();
                 AxisCurve track = channel.track();
-                List<Event> history = events.get(index);
-                for (int k = 0; k < history.size(); k++) {
-                    Event event = history.get(k);
-                    double elapsed = age(now, event);
-                    if (elapsed < 0d || elapsed >= event.durationSeconds()) {
-                        continue;
-                    }
-                    float decay = track.decayPerSecond() == 0f ? 1f
-                            : (float) Math.exp(-elapsed * track.decayPerSecond());
-                    float value = axisValue(track, event, elapsed) * decay;
-                    if (!Float.isFinite(value)) {
-                        continue;
-                    }
-                    int component = offset + axis.component();
-                    output.values[component] = addFinite(output.values[component], value);
-                    // Model +X lifts a muzzle facing -Z. Minecraft's positive pitch points down.
-                    if (axis == Axis.RX) {
-                        output.pitch = addFinite(output.pitch, -value * track.ballisticGain());
-                    } else if (axis == Axis.RY) {
-                        output.yaw = addFinite(output.yaw, -value * track.ballisticGain());
-                    }
+                float value = sampleChannel(now, track, events.get(index));
+                int component = offset + axis.component();
+                output.values[component] = addFinite(output.values[component], value);
+                // Model +X lifts a muzzle facing -Z. Minecraft's positive pitch points down.
+                if (axis == Axis.RX) {
+                    output.pitch = addFinite(output.pitch, -value * track.ballisticGain());
+                } else if (axis == Axis.RY) {
+                    output.yaw = addFinite(output.yaw, -value * track.ballisticGain());
                 }
             }
         }
+    }
+
+    /** Samples camera view speed and view transform (rx, ry in degrees) without mutating the snapshot. */
+    public void sampleCameraView(long now, Vector2f speedOut, Vector2f transOut) {
+        speedOut.zero();
+        transOut.zero();
+        sampleCameraAxes(now, plan.cameraSpeedChannels(), speedOut);
+        sampleCameraAxes(now, plan.cameraTransformChannels(), transOut);
+    }
+
+    private void sampleCameraAxes(long now, List<Integer> indices, Vector2f output) {
+        List<RecoilPlan.Channel> channels = plan.channels();
+        for (int i = 0; i < indices.size(); i++) {
+            int index = indices.get(i);
+            RecoilPlan.Channel channel = channels.get(index);
+            float value = sampleChannel(now, channel.track(), events.get(index));
+            if (channel.axis() == Axis.RX) {
+                output.x = addFinite(output.x, value);
+            } else if (channel.axis() == Axis.RY) {
+                output.y = addFinite(output.y, value);
+            }
+        }
+    }
+
+    /** Samples camera poseStack transform groups without mutating the snapshot. */
+    public void sampleCameraTransform(long now, Sample output) {
+        List<RecoilPlan.Channel> channels = plan.channels();
+        List<RecoilPlan.Group> groups = plan.cameraGroups();
+        for (int i = 0; i < groups.size(); i++) {
+            int offset = i * 3;
+            output.values[offset] = 0f;
+            output.values[offset + 1] = 0f;
+            output.values[offset + 2] = 0f;
+            List<Integer> indices = groups.get(i).axisIndices();
+            for (int j = 0; j < indices.size(); j++) {
+                int index = indices.get(j);
+                RecoilPlan.Channel channel = channels.get(index);
+                float value = sampleChannel(now, channel.track(), events.get(index));
+                int component = offset + channel.axis().component();
+                output.values[component] = addFinite(output.values[component], value);
+            }
+        }
+    }
+
+    private static float sampleChannel(long now, AxisCurve track, List<Event> history) {
+        float total = 0f;
+        for (int k = 0; k < history.size(); k++) {
+            Event event = history.get(k);
+            double elapsed = age(now, event);
+            if (elapsed < 0d || elapsed >= event.durationSeconds()) {
+                continue;
+            }
+            float decay = track.decayPerSecond() == 0f ? 1f
+                    : (float) Math.exp(-elapsed * track.decayPerSecond());
+            float value = axisValue(track, event, elapsed) * decay;
+            if (Float.isFinite(value)) {
+                total = addFinite(total, value);
+            }
+        }
+        return total;
     }
 
     private static float addFinite(float total, float value) {

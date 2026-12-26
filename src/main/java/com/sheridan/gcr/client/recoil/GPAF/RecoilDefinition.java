@@ -15,7 +15,9 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     public RecoilDefinition {
         pivots = pivots == null ? List.of() : List.copyOf(pivots);
         curves = curves == null ? List.of() : List.copyOf(curves);
-        cameraCurves = cameraCurves == null ? List.of() : List.copyOf(cameraCurves);
+        cameraCurves = cameraCurves == null ? List.of() : cameraCurves.stream()
+                .map(curve -> curve.cameraTarget() == null ? curve.withCameraTarget(CameraTarget.VIEW_SPEED) : curve)
+                .toList();
         globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
     }
 
@@ -28,6 +30,13 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     }
 
     public enum Target { ROTATION, TRANSLATION }
+    public enum CameraTarget {
+        VIEW_SPEED, VIEW_TRANSFORM, CAMERA_TRANSFORM;
+
+        public boolean allows(Axis axis) {
+            return this == CAMERA_TRANSFORM || axis == Axis.RX || axis == Axis.RY;
+        }
+    }
     public enum EventPolicy { SINGLE, QUEUE }
     public enum TimeMapping { NATIVE, SHOT_INTERVAL }
     public enum Distribution { UNIFORM, GAUSSIAN }
@@ -118,14 +127,23 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
     public record Variables(float gain, float spread, Distribution distribution, float adsGain) {}
 
     public record Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz,
-                        AliasScope aliases)
+                        AliasScope aliases, CameraTarget cameraTarget)
             implements com.sheridan.gcr.client.recoil.GPAF.curve.Curve<AxisCurve> {
         public Curve {
             aliases = aliases == null ? AliasScope.EMPTY : aliases;
         }
 
+        public Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz,
+                     AliasScope aliases) {
+            this(id, tx, ty, tz, rx, ry, rz, aliases, null);
+        }
+
         public Curve(String id, AxisCurve tx, AxisCurve ty, AxisCurve tz, AxisCurve rx, AxisCurve ry, AxisCurve rz) {
-            this(id, tx, ty, tz, rx, ry, rz, AliasScope.EMPTY);
+            this(id, tx, ty, tz, rx, ry, rz, AliasScope.EMPTY, null);
+        }
+
+        public Curve withCameraTarget(CameraTarget target) {
+            return new Curve(id, tx, ty, tz, rx, ry, rz, aliases, target);
         }
 
         @Override

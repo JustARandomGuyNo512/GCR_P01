@@ -34,8 +34,8 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
 
     // The weapon thread publishes an immutable event history for both first-person rendering and firing.
     private volatile ShotSnapshot latest;
-    // Test shots and resolved pivots belong to the client main/render thread.
-    private ShotSnapshot testLatest;
+    // Test shots are published by the client main/render thread and read by both render and weapon threads.
+    private volatile ShotSnapshot testLatest;
     private IGunModel pivotModel;
     private Vec[][] pivots;
 
@@ -66,16 +66,18 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
         IRecoilUpdater previous = current instanceof GPAFRecoilUpdater gpaf ? gpaf.previous : current;
         var updater = new GPAFRecoilUpdater(plan, previous);
         handler.setRecoilUpdater(updater);
+        GPAFRecoilCameraHandler.install(updater);
         return updater;
     }
 
     static boolean restorePrevious() {
         RecoilHandler handler = RecoilHandler.INSTANCE;
+        boolean restored = false;
         if (handler.getRecoilUpdater() instanceof GPAFRecoilUpdater gpaf) {
             handler.setRecoilUpdater(gpaf.previous);
-            return true;
+            restored = true;
         }
-        return false;
+        return GPAFRecoilCameraHandler.restorePrevious() || restored;
     }
 
     @Override
@@ -115,6 +117,24 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
 
     void clearTest() {
         testLatest = null;
+    }
+
+    RecoilInstance activeInstance(Player player) {
+        ShotSnapshot test = testLatest;
+        ShotSnapshot snapshot = test != null ? test : latest;
+        return player != null && snapshot != null && snapshot.matches(player, player.getMainHandItem())
+                ? snapshot.instance : null;
+    }
+
+    RecoilInstance renderInstance(Player player) {
+        ShotSnapshot test = testLatest;
+        ShotSnapshot snapshot = test != null ? test : latest;
+        if (snapshot == null || player == null) {
+            return null;
+        }
+        DrawHolsterHandler draw = DrawHolsterHandler.get();
+        ItemStack rendered = draw.isBusy() ? draw.getRenderLockedStack() : player.getMainHandItem();
+        return snapshot.matches(player, rendered) ? snapshot.instance : null;
     }
 
     @Override

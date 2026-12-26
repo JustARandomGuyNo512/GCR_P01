@@ -15,7 +15,7 @@ import org.joml.Vector2f;
 
 @OnlyIn(Dist.CLIENT)
 public class RecoilCameraHandler implements IRecoilCameraHandler {
-    private static IRecoilCameraHandler INSTANCE;
+    private static volatile IRecoilCameraHandler INSTANCE;
     private static final float QUARTER_PI = (float) Math.PI / 4;
     private float scale = 1.22f;
 
@@ -156,6 +156,10 @@ public class RecoilCameraHandler implements IRecoilCameraHandler {
 
     public static void _debugReloadInstance(IRecoilCameraHandler recoilCameraHandler) {
         if (!GCR.IS_DEVELOPMENT) return;
+        setInstance(recoilCameraHandler);
+    }
+
+    public static synchronized void setInstance(IRecoilCameraHandler recoilCameraHandler) {
         INSTANCE = recoilCameraHandler;
     }
 

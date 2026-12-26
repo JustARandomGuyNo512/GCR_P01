@@ -235,7 +235,7 @@ final class RecoilEditorScreen extends Screen {
         left.addChildren(controls, viewControls, curveTools(), graph);
 
         UIElement right = new UIElement().layout(l -> l.width(127).gapAll(4));
-        Panel[] panels = Arrays.stream(Panel.values()).filter(value -> value != Panel.GlobalAliases).toArray(Panel[]::new);
+        Panel[] panels = availablePanels();
         panelSelector = option(panels, panel, value -> {
             panel = value;
             rebuildInspector();
@@ -297,6 +297,11 @@ final class RecoilEditorScreen extends Screen {
         nodeTime = null;
         nodeValue = null;
         inspector.clearAllChildren();
+        List<Axis> editable = editableAxes();
+        if (!editable.contains(axis)) {
+            setEditingAxis(primaryAxis());
+        }
+        axisSelector.setCandidates(editable);
         axisSelector.setDisplay(hasCurve() && (panel == Panel.Curve || panel == Panel.Coefficients));
         axisSelector.setSelected(axis, false);
         if (panel == Panel.Pivot) {
@@ -375,7 +380,17 @@ final class RecoilEditorScreen extends Screen {
                 inspector.addChild(output);
                 var name = new TextField().setText(curve.id(), false).setTextResponder(value -> curve.id = value);
                 property(text("ID", "标识"), name);
-                if (axis.target() == Target.ROTATION) {
+                if (editMode == EditMode.CAMERA) {
+                    property(text("Output target", "输出目标"), option(CameraTarget.values(), curve.cameraTarget(), target -> {
+                        curve.cameraTarget = target;
+                        refreshVisibilityToggles();
+                        if (!isAxisEditable(axis)) {
+                            setEditingAxis(primaryAxis());
+                        }
+                        graph.fit();
+                        rebuildInspector();
+                    }));
+                } else if (axis.target() == Target.ROTATION) {
                     buildPivotWeights(track);
                 }
                 number(text("Order", "执行顺序"), track.order, -10000, 10000, value -> track.order = Math.round(value));
@@ -392,7 +407,7 @@ final class RecoilEditorScreen extends Screen {
                     number(text("Active shots", "起效间隔数"), track.activeIntervals, .05f, 12f, v -> track.activeIntervals = v);
                     number(text("Return shots", "回正间隔数"), track.recoveryIntervals, .05f, 12f, v -> track.recoveryIntervals = v);
                 }
-                if (axis == Axis.RX || axis == Axis.RY) {
+                if (editMode == EditMode.GUN && (axis == Axis.RX || axis == Axis.RY)) {
                     number(text("Kick gain", "弹道增益"), track.ballisticGain, 0f, 1f, v -> track.ballisticGain = v);
                 }
             }
@@ -600,7 +615,7 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         PivotDraft pivot = pivots.get(pivotIndex);
-        var users = curveGroups.values().stream().flatMap(List::stream)
+        var users = curveGroups.get(EditMode.GUN).stream()
                 .filter(curve -> Arrays.stream(AXES).map(curve::axis)
                         .flatMap(track -> track.pivotWeights.stream())
                         .anyMatch(weight -> pivot.id.equals(weight.pivotId())))
@@ -646,7 +661,13 @@ final class RecoilEditorScreen extends Screen {
                 EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
         var rotation = new AxisCurve(true, true, nodes, order, List.of(ORIGIN_WEIGHT), Interpolation.SMOOTH,
                 EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
-        var curve = new RecoilDefinition.Curve("curve_" + suffix, translation, translation, translation, rotation, rotation, rotation);
+        var disabledRotation = new AxisCurve(false, false, nodes, order, List.of(ORIGIN_WEIGHT), Interpolation.SMOOTH,
+                EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
+        var curve = editMode == EditMode.CAMERA
+                ? new RecoilDefinition.Curve("curve_" + suffix, translation, translation, translation,
+                        rotation, rotation, disabledRotation, AliasScope.EMPTY, CameraTarget.VIEW_SPEED)
+                : new RecoilDefinition.Curve("curve_" + suffix, translation, translation, translation,
+                        rotation, rotation, rotation);
         current.add(new CurveDraft(curve));
         setCurveIndex(current.size() - 1);
         refreshCurves();
@@ -697,11 +718,28 @@ final class RecoilEditorScreen extends Screen {
         } else if (index < 0 && !current.isEmpty()) {
             setCurveIndex(0);
         }
+        refreshPanels();
         refreshCurves();
         refreshVisibilityToggles();
         setEditingAxis(primaryAxis());
         graph.fit();
         rebuildInspector();
+    }
+
+    private Panel[] availablePanels() {
+        return Arrays.stream(Panel.values())
+                .filter(value -> value != Panel.GlobalAliases && (editMode == EditMode.GUN || value != Panel.Pivot))
+                .toArray(Panel[]::new);
+    }
+
+    private void refreshPanels() {
+        if (editMode == EditMode.CAMERA && panel == Panel.Pivot) {
+            panel = Panel.Node;
+        }
+        Panel[] panels = availablePanels();
+        panelSelector.setCandidates(Arrays.asList(panels));
+        panelSelector.selectorStyle(style -> style.maxItemCount(panels.length));
+        panelSelector.setSelected(panel, false);
     }
 
     private void refreshCurves() {
@@ -719,18 +757,31 @@ final class RecoilEditorScreen extends Screen {
         rebuildInspector();
     }
 
+    private boolean isAxisEditable(Axis component) {
+        if (editMode == EditMode.GUN || !hasCurve()) {
+            return true;
+        }
+        return draft().cameraTarget().allows(component);
+    }
+
+    private List<Axis> editableAxes() {
+        return Arrays.stream(AXES).filter(this::isAxisEditable).toList();
+    }
+
     private void refreshVisibilityToggles() {
         for (Axis component : AXES) {
             Toggle toggle = visibilityToggles[component.ordinal()];
-            toggle.setOn(isAxisVisible(component), false);
-            toggle.setActive(hasCurve());
+            boolean editable = isAxisEditable(component);
+            toggle.setDisplay(editable);
+            toggle.setOn(editable && isAxisVisible(component), false);
+            toggle.setActive(hasCurve() && editable);
         }
     }
 
     private Axis primaryAxis() {
         Axis selected = Axis.RX;
         float largest = -1f;
-        for (Axis component : AXES) {
+        for (Axis component : editableAxes()) {
             if (!isAxisVisible(component)) {
                 continue;
             }
@@ -746,7 +797,7 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void setAxisVisible(Axis component, boolean shown) {
-        if (!hasCurve()) {
+        if (!hasCurve() || !isAxisEditable(component)) {
             return;
         }
         draft().axis(component).visible = shown;
@@ -850,7 +901,7 @@ final class RecoilEditorScreen extends Screen {
 
     Axis axis() { return axis; }
     boolean hasCurve() { return curveIndex() >= 0; }
-    boolean isAxisVisible(Axis axis) { return hasCurve() && draft().axis(axis).visible; }
+    boolean isAxisVisible(Axis axis) { return hasCurve() && isAxisEditable(axis) && draft().axis(axis).visible; }
     CurveAxis curveAxis(Axis axis) { return draft().axis(axis); }
     boolean isNodeSelected(Axis axis, int index) {
         BitSet selection = selectedNodes.get(axis);
@@ -1176,10 +1227,12 @@ final class RecoilEditorScreen extends Screen {
         selectedNodes.clear();
         selectedNodes.putAll(previous.selection());
         modeSelector.setSelected(editMode, false);
+        panel = previous.panel();
+        refreshPanels();
         refreshCurves();
         refreshVisibilityToggles();
         graph.fit();
-        selectPanel(previous.panel());
+        selectPanel(panel);
         undoButton.setActive(!undoHistory.isEmpty());
     }
 
@@ -1354,6 +1407,9 @@ final class RecoilEditorScreen extends Screen {
         return switch ((Object) value) {
             case EditMode.GUN -> text("Gun", "枪械");
             case EditMode.CAMERA -> text("Camera", "镜头");
+            case CameraTarget.VIEW_SPEED -> text("View - Speed", "视角-速度");
+            case CameraTarget.VIEW_TRANSFORM -> text("View - Transform", "视角-变换");
+            case CameraTarget.CAMERA_TRANSFORM -> text("Camera transform", "镜头变换");
             case Panel.Node -> text("Node", "节点");
             case Panel.Curve -> text("Curve", "曲线");
             case Panel.Coefficients -> text("Coefficients", "系数");
@@ -1414,11 +1470,13 @@ final class RecoilEditorScreen extends Screen {
     private static final class CurveDraft implements Curve<AxisDraft> {
         private String id;
         private AliasScope aliases;
+        private CameraTarget cameraTarget;
         private final EnumMap<Axis, AxisDraft> axes = new EnumMap<>(Axis.class);
 
-        private CurveDraft(Curve<AxisCurve> curve) {
+        private CurveDraft(RecoilDefinition.Curve curve) {
             id = curve.id();
             aliases = curve.aliases();
+            cameraTarget = curve.cameraTarget();
             for (Axis axis : AXES) {
                 axes.put(axis, new AxisDraft(curve.axis(axis)));
             }
@@ -1439,10 +1497,14 @@ final class RecoilEditorScreen extends Screen {
             return aliases;
         }
 
+        private CameraTarget cameraTarget() {
+            return cameraTarget == null ? CameraTarget.VIEW_SPEED : cameraTarget;
+        }
+
         private RecoilDefinition.Curve definition() {
             return new RecoilDefinition.Curve(id(), axis(Axis.TX).definition(), axis(Axis.TY).definition(),
                     axis(Axis.TZ).definition(), axis(Axis.RX).definition(),
-                    axis(Axis.RY).definition(), axis(Axis.RZ).definition(), aliases());
+                    axis(Axis.RY).definition(), axis(Axis.RZ).definition(), aliases(), cameraTarget);
         }
     }
 
