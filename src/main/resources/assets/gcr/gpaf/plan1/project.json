@@ -431,7 +431,7 @@
         "order": 20,
         "pivotWeights": [
           {
-            "pivotId": "rear",
+            "pivotId": "origin",
             "coefficient": 1.0
           }
         ],
@@ -1044,8 +1044,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads)",
-          "timeScale": "1"
+          "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads*0.85)",
+          "timeScale": "1-ads*0.5"
         }
       }
     },
@@ -2401,7 +2401,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(-noisey1*0.5 + \n-noisey2*0.5) *\n(1- ads * 0.9)",
+          "amplitude": "(-noisey1*0.4 + \n-noisey2*0.5) *\n(1- ads * 0.8)",
           "timeScale": "1"
         }
       },
@@ -2441,7 +2441,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(-noisex1*0.7 +\n-noisex2*0.4) *\n(1 - ads * 0.9)",
+          "amplitude": "(-noisex1*0.7 +\n-noisex2*0.4) *\n(1 - ads * 0.8)",
           "timeScale": "1"
         }
       },
@@ -2786,7 +2786,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisex1*\n(0.25 + ads*0.25)",
+          "amplitude": "noisex1*\n(0.2 + ads*0.25)",
           "timeScale": "1"
         }
       },
@@ -2831,7 +2831,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisey1*\n(0.125+ads*0.125)",
+          "amplitude": "noisey1*\n(0.1+ads*0.15)",
           "timeScale": "1"
         }
       },
@@ -3090,7 +3090,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisey2*\n(0.15 + ads*0.15)",
+          "amplitude": "noisey2*\n(0.15 + ads*0.2)",
           "timeScale": "1"
         }
       },
@@ -3304,7 +3304,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "0.35 + \nmax(ads, r_heat1) \n* 0.65\n+ads*0.3",
+          "amplitude": "0.25 + \nmax(ads, r_heat1) \n* 0.5\n+ads*0.35",
           "timeScale": "1"
         }
       },
@@ -3483,27 +3483,27 @@
         }
       },
       "tz": {
-        "enabled": false,
-        "visible": false,
+        "enabled": true,
+        "visible": true,
         "nodes": [
           {
             "time": 0.0,
             "value": 0.0
           },
           {
-            "time": 0.1,
-            "value": 0.0
+            "time": 0.031853694,
+            "value": -0.029380029
           },
           {
-            "time": 0.2,
+            "time": 0.19670139,
             "value": 0.0
           }
         ],
         "order": 40,
         "pivotWeights": [],
         "interpolation": "SMOOTH",
-        "eventPolicy": "SINGLE",
-        "decayPerSecond": 0.0,
+        "eventPolicy": "QUEUE",
+        "decayPerSecond": 5.0,
         "timing": {
           "mapping": "NATIVE",
           "activeEnd": 0.1,
@@ -3518,7 +3518,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "1",
+          "amplitude": "ads*ads",
           "timeScale": "1"
         }
       },
@@ -3748,12 +3748,12 @@
     "inline": [],
     "params": [],
     "data": {
-      "randHeatInc": 0.15,
-      "X2HZ": 10.0,
-      "X1HZ": 3.5,
-      "Y2HZ": 10.0,
+      "randHeatDec": 0.1,
       "Y1HZ": 4.0,
-      "randHeatDec": 0.1
+      "Y2HZ": 10.0,
+      "X1HZ": 3.5,
+      "X2HZ": 10.0,
+      "randHeatInc": 0.15
     }
   }
 }

@@ -12,6 +12,7 @@ import com.sheridan.gcr.client.render.entity.BulletRenderer;
 import com.sheridan.gcr.client.render.entity.GrenadeRenderer;
 import com.sheridan.gcr.client.render.events.GuiEvents;
 import com.sheridan.gcr.client.render.fx.*;
+import com.sheridan.gcr.client.render.fx.particles.BulletHitParticles;
 import com.sheridan.gcr.client.render.fx.particles.ModParticles;
 import com.sheridan.gcr.client.render.fx.particles.ember.EmberParticle;
 import com.sheridan.gcr.client.render.fx.particles.explosion.FlashParticle;
@@ -663,6 +664,15 @@ public class GCR {
                     )
             );
 
+            registrar.playBidirectional(
+                    BroadcastBulletHitParticlePacket.TYPE,
+                    BroadcastBulletHitParticlePacket.STREAM_CODEC,
+                    new DirectionalPayloadHandler<>(
+                            (packet, iPayloadContext) -> packet.onClient(packet, iPayloadContext),
+                            (packet, iPayloadContext) -> packet.onServer(packet, iPayloadContext)
+                    )
+            );
+
 //            registrar.playBidirectional(
 //                    SyncHeatDataPacket.TYPE,
 //                    SyncHeatDataPacket.STREAM_CODEC,
@@ -729,6 +739,7 @@ public class GCR {
             event.registerSpriteSet(ModParticles.FRAGMENT.get(), FragmentParticle.Provider::new);
             event.registerSpriteSet(ModParticles.SPARK.get(), SparkParticle.Provider::new);
             event.registerSpriteSet(ModParticles.HEAT_SMOKE.get(), EmberParticle.Provider::new);
+            event.registerSpriteSet(ModParticles.BULLET_HOLE.get(), BulletHitParticles.BulletHoleProvider::new);
         }
 
         @SubscribeEvent // on the mod event bus only on the physical client

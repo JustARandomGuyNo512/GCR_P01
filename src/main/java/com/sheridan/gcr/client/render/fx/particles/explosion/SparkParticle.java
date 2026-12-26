@@ -158,6 +158,7 @@ public class SparkParticle extends TextureSheetParticle {
 
         public Provider(SpriteSet sprites) {
             this.sprites = sprites;
+            com.sheridan.gcr.client.render.fx.particles.BulletHitParticles.setSparkSprites(sprites);
         }
 
         @Override

@@ -56,7 +56,10 @@ public class FlashParticle extends TextureSheetParticle {
     @OnlyIn(Dist.CLIENT)
     public static class Provider implements ParticleProvider<FlashOption> {
         private final SpriteSet sprites;
-        public Provider(SpriteSet sprites) { this.sprites = sprites; }
+        public Provider(SpriteSet sprites) {
+            this.sprites = sprites;
+            com.sheridan.gcr.client.render.fx.particles.BulletHitParticles.setFlashSprites(sprites);
+        }
 
         @Override
         public Particle createParticle(@NotNull FlashOption options, @NotNull ClientLevel level,

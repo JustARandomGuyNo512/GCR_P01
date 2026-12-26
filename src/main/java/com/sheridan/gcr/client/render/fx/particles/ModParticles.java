@@ -7,6 +7,7 @@ import com.sheridan.gcr.client.render.fx.particles.explosion.FlashOption;
 import com.sheridan.gcr.client.render.fx.particles.explosion.FragmentOption;
 import com.sheridan.gcr.client.render.fx.particles.explosion.SparkOption;
 import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -57,6 +58,9 @@ public class ModParticles {
             });
 
     public static final DeferredHolder<ParticleType<?>, ParticleType<EmberOption>> HEAT_SMOKE = registerEmber("heat_smoke");
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BULLET_HOLE =
+            PARTICLE_TYPES.register("bullet_hole", () -> new SimpleParticleType(true));
 
 
     private static DeferredHolder<ParticleType<?>, ParticleType<EmberOption>> registerEmber(String name) {

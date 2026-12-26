@@ -7,10 +7,12 @@ import com.sheridan.gcr.client.WeaponStatus;
 import com.sheridan.gcr.client.events.ControllerEvents;
 import com.sheridan.gcr.client.render.DefaultGunRenderer;
 import com.sheridan.gcr.client.render.IGunRenderer;
+import com.sheridan.gcr.client.render.fx.particles.BulletHitParticles;
 import com.sheridan.gcr.events.LivingFireEvent;
 import com.sheridan.gcr.items.GunItem;
 import com.sheridan.gcr.modularSys.fire.IFireMode;
 import com.sheridan.gcr.modularSys.modules.guns.IGun;
+import com.sheridan.gcr.network.s2c.BroadcastBulletHitParticlePacket;
 import com.sheridan.gcr.network.s2c.BroadcastLivingFirePacket;
 import com.sheridan.gcr.network.s2c.GunFireAckPacket;
 import com.sheridan.gcr.network.s2c.InitClientGunDataPacket;
@@ -245,6 +247,10 @@ public class Client {
                 }
             }
         });
+    }
+
+    public static void handleBulletHitParticle(BroadcastBulletHitParticlePacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> BulletHitParticles.spawn(packet));
     }
 
     public static void onReceivedLivingFire(int entityID, int shootID) {

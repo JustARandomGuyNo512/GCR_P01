@@ -2,12 +2,11 @@ package com.sheridan.gcr.entity.projectile;
 
 import com.sheridan.gcr.damageTypes.ModDamageTypes;
 import com.sheridan.gcr.modularSys.modules.guns.Gun;
+import com.sheridan.gcr.network.s2c.BroadcastBulletHitParticlePacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -41,6 +40,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 
@@ -177,30 +177,32 @@ public class BulletEntity extends Entity {
 
             if (interactWith(pos, state, direction, block, hit)) {
                 SoundType soundType = state.getSoundType();
-                boolean isMetal = soundType == SoundType.METAL || soundType == SoundType.NETHERITE_BLOCK;
+                boolean isMetal = isMetalSound(soundType);
                 if (isMetal) {
                     world.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 1.8F);
                 } else {
                     world.playSound(null, pos, soundType.getBreakSound(), SoundSource.BLOCKS, 0.8F, 1.0F);
                 }
-                Vec3 normal = Vec3.atLowerCornerOf(direction.getNormal());
-                double speed = 2.5f;
-                double vx = normal.x * speed;
-                double vy = normal.y * speed;
-                double vz = normal.z * speed;
-                BlockParticleOption particleData = new BlockParticleOption(ParticleTypes.BLOCK, state);
                 Vec3 hitLocation = hit.getLocation();
-                for (int i = 0; i < 8; i++) {
-                    double rx = vx + (world.random.nextDouble() - 0.5) * 0.25;
-                    double ry = vy + (world.random.nextDouble() - 0.5) * 0.25;
-                    double rz = vz + (world.random.nextDouble() - 0.5) * 0.25;
-                    serverWorld.sendParticles(
-                            particleData,
-                            hitLocation.x, hitLocation.y, hitLocation.z,
-                            0,
-                            rx, ry, rz,
-                            2
-                    );
+                Vec3 vel = getDeltaMovement();
+                double velLen = vel.length();
+                float bdx = velLen > 1e-5 ? (float) (vel.x / velLen) : 0.0F;
+                float bdy = velLen > 1e-5 ? (float) (vel.y / velLen) : 0.0F;
+                float bdz = velLen > 1e-5 ? (float) (vel.z / velLen) : 0.0F;
+                BroadcastBulletHitParticlePacket packet = new BroadcastBulletHitParticlePacket(
+                        hitLocation.x, hitLocation.y, hitLocation.z,
+                        direction,
+                        bdx, bdy, bdz,
+                        Block.getId(state),
+                        isMetal,
+                        this.shooter != null ? this.shooter.getId() : -1
+                );
+                final double otherMaxDistSqr = 48.0 * 48.0;
+                for (ServerPlayer player : serverWorld.players()) {
+                    if (player == this.shooter
+                            || player.distanceToSqr(hitLocation.x, hitLocation.y, hitLocation.z) <= otherMaxDistSqr) {
+                        PacketDistributor.sendToPlayer(player, packet);
+                    }
                 }
             }
             if (tickCount < 2) {
@@ -223,6 +225,18 @@ public class BulletEntity extends Entity {
             return false;
         }
         return true;
+    }
+
+    private static boolean isMetalSound(SoundType soundType) {
+        return soundType == SoundType.METAL
+                || soundType == SoundType.NETHERITE_BLOCK
+                || soundType == SoundType.ANVIL
+                || soundType == SoundType.CHAIN
+                || soundType == SoundType.LANTERN
+                || soundType == SoundType.COPPER
+                || soundType == SoundType.COPPER_BULB
+                || soundType == SoundType.COPPER_GRATE
+                || soundType == SoundType.HEAVY_CORE;
     }
 
 
