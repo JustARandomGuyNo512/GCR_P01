@@ -2,8 +2,10 @@ package com.sheridan.gcr.client.recoil.GPAF.expression;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
+import net.minecraft.util.Mth;
 import net.objecthunter.exp4j.Expression;
 import net.objecthunter.exp4j.ExpressionBuilder;
+import net.objecthunter.exp4j.function.Function;
 import net.objecthunter.exp4j.function.Functions;
 
 import java.util.ArrayList;
@@ -11,12 +13,23 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public final class NumericExpression {
     private static final Pattern TOKEN = Pattern.compile(
             "\\s+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
                     + "|[A-Za-z_][A-Za-z_0-9]*|[πφ]|[-+*/%^(),]");
     private static final Set<String> CONSTANTS = Set.of("pi", "e", "π", "φ");
+    private static final List<Function> CUSTOM_FUNCTIONS = List.of(
+            function("max", 2, args -> Math.max(args[0], args[1])),
+            function("min", 2, args -> Math.min(args[0], args[1])),
+            function("clamp", 3, args -> Mth.clamp(args[0], args[1], args[2])),
+            function("lerp", 3, args -> Mth.lerp(args[0], args[1], args[2])),
+            function("exp", 1, args -> Math.exp(args[0]))
+    );
+    private static final Set<String> CUSTOM_FUNCTION_NAMES = CUSTOM_FUNCTIONS.stream()
+            .map(Function::getName)
+            .collect(Collectors.toUnmodifiableSet());
 
     private final List<String> fragments;
     private final List<AliasDefinition> references;
@@ -50,7 +63,7 @@ public final class NumericExpression {
                 next++;
             }
             if (next < source.length() && source.charAt(next) == '(') {
-                if (Functions.getBuiltinFunction(token) == null) {
+                if (!isSupportedFunction(token)) {
                     throw new IllegalArgumentException("Unknown function " + token + " at position " + (offset + 1));
                 }
             } else {
@@ -103,8 +116,24 @@ public final class NumericExpression {
         return result.toString();
     }
 
+    private static boolean isSupportedFunction(String name) {
+        return CUSTOM_FUNCTION_NAMES.contains(name) || Functions.getBuiltinFunction(name) != null;
+    }
+
+    private static Function function(String name, int arity, ToDoubleFunction<double[]> body) {
+        return new Function(name, arity) {
+            @Override
+            public double apply(double... args) {
+                return body.applyAsDouble(args);
+            }
+        };
+    }
+
     private static Expression build(String source) {
-        return new ExpressionBuilder(source).implicitMultiplication(false).build();
+        return new ExpressionBuilder(source)
+                .implicitMultiplication(false)
+                .functions(CUSTOM_FUNCTIONS)
+                .build();
     }
 
     private static double evaluateFinite(Expression expression) {

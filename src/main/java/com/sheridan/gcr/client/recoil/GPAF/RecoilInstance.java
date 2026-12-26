@@ -59,6 +59,14 @@ public final class RecoilInstance {
 
     /** Returns a new immutable snapshot containing the shot. Queue overflow discards the oldest event. */
     public RecoilInstance onShoot(long now, double intervalSeconds, float ads, long seed) {
+        return onShoot(now, intervalSeconds, ads, seed, true, true);
+    }
+
+    RecoilInstance onShoot(long now, double intervalSeconds, float ads, long seed,
+                           boolean triggerGun, boolean triggerCamera) {
+        if (!triggerGun && !triggerCamera) {
+            return this;
+        }
         List<RecoilPlan.Channel> channels = plan.channels();
         var next = new ArrayList<List<Event>>(channels.size());
         var random = new Random(seed);
@@ -68,6 +76,11 @@ public final class RecoilInstance {
                 new VariableKey(alias.namespace(), alias.variableName()),
                 key -> plan.value(key.namespace(), key.name(), current));
         for (int i = 0; i < channels.size(); i++) {
+            boolean camera = plan.isCameraChannel(i);
+            if ((camera && !triggerCamera) || (!camera && !triggerGun)) {
+                next.add(events.get(i));
+                continue;
+            }
             var channel = channels.get(i);
             AxisCurve track = channel.track();
             Event event = newEvent(channel, now, intervalSeconds, ads, random, variableValue);

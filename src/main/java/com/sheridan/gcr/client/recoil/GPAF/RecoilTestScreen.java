@@ -1,9 +1,11 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.sheridan.gcr.Client;
 import com.sheridan.gcr.client.recoil.RecoilHandler;
 import com.sheridan.gcr.modularSys.modules.guns.IGun;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -30,6 +32,10 @@ final class RecoilTestScreen extends Screen {
     private long nextShot;
     private int remaining;
     private boolean automatic;
+    private boolean aiming;
+    private Button aimButton;
+    private boolean cameraEnabled = true;
+    private boolean gunEnabled = true;
 
     RecoilTestScreen(RecoilEditorScreen editor, GPAFRecoilUpdater updater, LocalPlayer player,
                      ItemStack stack, IGun gun) {
@@ -43,7 +49,24 @@ final class RecoilTestScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = (width - 3 * BUTTON_WIDTH - 2 * BUTTON_GAP) / 2;
+        updater.setTestEnabled(gunEnabled, cameraEnabled);
+        addRenderableWidget(Checkbox.builder(Component.literal(text("Camera", "相机")), font)
+                .pos(8, 8)
+                .selected(cameraEnabled)
+                .onValueChange((box, selected) -> {
+                    cameraEnabled = selected;
+                    updater.setTestEnabled(gunEnabled, cameraEnabled);
+                })
+                .build());
+        addRenderableWidget(Checkbox.builder(Component.literal(text("Gun", "枪械")), font)
+                .pos(8, 30)
+                .selected(gunEnabled)
+                .onValueChange((box, selected) -> {
+                    gunEnabled = selected;
+                    updater.setTestEnabled(gunEnabled, cameraEnabled);
+                })
+                .build());
+        int left = (width - 4 * BUTTON_WIDTH - 3 * BUTTON_GAP) / 2;
         int y = height * 3 / 4;
         addTrigger(left, y, text("Single", "单发"), () -> trigger(1, false));
         addTrigger(left + BUTTON_WIDTH + BUTTON_GAP, y, text("Burst", "连发"), () -> trigger(3, false));
@@ -51,6 +74,19 @@ final class RecoilTestScreen extends Screen {
                 () -> trigger(1, true));
         auto.setTooltip(Tooltip.create(Component.literal(text("Hold to repeat · Esc to edit",
                 "按住持续触发 · Esc 返回编辑器"))));
+        aimButton = addTrigger(left + 3 * (BUTTON_WIDTH + BUTTON_GAP), y, aimLabel(), this::toggleAim);
+    }
+
+    private String aimLabel() {
+        return aiming ? text("Exit aim", "退出瞄准") : text("Aim", "瞄准");
+    }
+
+    private void toggleAim() {
+        aiming = !aiming;
+        Client.RIGHT_BUTTON_PRESSED.set(aiming);
+        if (aimButton != null) {
+            aimButton.setMessage(Component.literal(aimLabel()));
+        }
     }
 
     private Button addTrigger(int x, int y, String title, Runnable action) {
@@ -134,6 +170,10 @@ final class RecoilTestScreen extends Screen {
 
     @Override
     public void removed() {
+        if (aiming) {
+            aiming = false;
+            Client.exitAds();
+        }
         updater.clearTest();
         super.removed();
     }

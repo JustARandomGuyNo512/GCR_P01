@@ -36,6 +36,8 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
     private volatile ShotSnapshot latest;
     // Test shots are published by the client main/render thread and read by both render and weapon threads.
     private volatile ShotSnapshot testLatest;
+    private volatile boolean testGunEnabled = true;
+    private volatile boolean testCameraEnabled = true;
     private IGunModel pivotModel;
     private Vec[][] pivots;
 
@@ -87,7 +89,7 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
             return;
         }
         IGun gun = item.getGun();
-        latest = recordShot(latest, player, stack, gun, System.nanoTime(), shotInterval(stack, gun));
+        latest = recordShot(latest, player, stack, gun, System.nanoTime(), shotInterval(stack, gun), true, true);
         kickRead.get().pendingYaw = false;
     }
 
@@ -99,15 +101,24 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
     }
 
     private ShotSnapshot recordShot(ShotSnapshot snapshot, Player player, ItemStack stack,
-                                    IGun gun, long now, long interval) {
+                                    IGun gun, long now, long interval, boolean triggerGun, boolean triggerCamera) {
         RecoilInstance instance = snapshot != null && snapshot.matches(player, stack) ? snapshot.instance : empty;
         float ads = Math.clamp(Client.getAimingProgress(), 0f, 1f);
         return new ShotSnapshot(player, stack, gun.getIdentityID(stack), now,
-                instance.onShoot(now, interval * 1e-9, ads, ThreadLocalRandom.current().nextLong()));
+                instance.onShoot(now, interval * 1e-9, ads, ThreadLocalRandom.current().nextLong(),
+                        triggerGun, triggerCamera));
+    }
+
+    void setTestEnabled(boolean gun, boolean camera) {
+        testGunEnabled = gun;
+        testCameraEnabled = camera;
     }
 
     void testShot(Player player, ItemStack stack, IGun gun, long now, long interval) {
-        testLatest = recordShot(testLatest, player, stack, gun, now, interval);
+        if (!testGunEnabled && !testCameraEnabled) {
+            return;
+        }
+        testLatest = recordShot(testLatest, player, stack, gun, now, interval, testGunEnabled, testCameraEnabled);
     }
 
     void clearShots() {
@@ -117,9 +128,14 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
 
     void clearTest() {
         testLatest = null;
+        testGunEnabled = true;
+        testCameraEnabled = true;
     }
 
     RecoilInstance activeInstance(Player player) {
+        if (!testCameraEnabled) {
+            return null;
+        }
         ShotSnapshot test = testLatest;
         ShotSnapshot snapshot = test != null ? test : latest;
         return player != null && snapshot != null && snapshot.matches(player, player.getMainHandItem())
@@ -127,6 +143,9 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
     }
 
     RecoilInstance renderInstance(Player player) {
+        if (!testCameraEnabled) {
+            return null;
+        }
         ShotSnapshot test = testLatest;
         ShotSnapshot snapshot = test != null ? test : latest;
         if (snapshot == null || player == null) {
@@ -139,7 +158,11 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
 
     @Override
     public void applyTransformPost(PoseStack poseStack, boolean aiming, float partialTicks, IGunModel model) {
-        ShotSnapshot snapshot = testLatest == null ? latest : testLatest;
+        if (!testGunEnabled) {
+            return;
+        }
+        ShotSnapshot test = testLatest;
+        ShotSnapshot snapshot = test != null ? test : latest;
         Player player = Minecraft.getInstance().player;
         if (snapshot == null || player == null) {
             return;

@@ -85235,7 +85235,7 @@
 				"properties": {},
 				"temp_data": {}
 			},
-			"origin": [0, -13.2, 10.2],
+			"origin": [0, -8.2, 13.2],
 			"rotation": [0, 0, 0],
 			"color": 0,
 			"children": [],
@@ -85244,7 +85244,7 @@
 			"mirror_uv": false,
 			"autouv": 0,
 			"isOpen": false,
-			"primary_selected": true
+			"primary_selected": false
 		},
 		{
 			"name": "SHOULDER",
@@ -85290,7 +85290,7 @@
 			"mirror_uv": false,
 			"autouv": 0,
 			"isOpen": false,
-			"primary_selected": false
+			"primary_selected": true
 		},
 		{
 			"name": "FAR_HAND",

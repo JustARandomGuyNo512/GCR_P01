@@ -32,17 +32,19 @@ public final class RecoilPlan {
     private final RecoilDefinition definition;
     private final VariableRegistry variables;
     private final List<Channel> channels;
+    private final int gunChannelCount;
     private final List<Group> groups;
     private final List<Integer> cameraSpeedChannels;
     private final List<Integer> cameraTransformChannels;
     private final List<Group> cameraGroups;
 
     private RecoilPlan(RecoilDefinition definition, VariableRegistry variables, List<Channel> channels,
-                       List<Group> groups, List<Integer> cameraSpeedChannels,
+                       int gunChannelCount, List<Group> groups, List<Integer> cameraSpeedChannels,
                        List<Integer> cameraTransformChannels, List<Group> cameraGroups) {
         this.definition = definition;
         this.variables = variables;
         this.channels = List.copyOf(channels);
+        this.gunChannelCount = gunChannelCount;
         this.groups = List.copyOf(groups);
         this.cameraSpeedChannels = List.copyOf(cameraSpeedChannels);
         this.cameraTransformChannels = List.copyOf(cameraTransformChannels);
@@ -71,6 +73,10 @@ public final class RecoilPlan {
 
     List<Channel> channels() {
         return channels;
+    }
+
+    boolean isCameraChannel(int index) {
+        return index >= gunChannelCount;
     }
 
     double value(String namespace, String name, RecoilShot shot) {
@@ -140,6 +146,7 @@ public final class RecoilPlan {
                 channels.add(new Channel(axis, track, amplitude, timeScale));
             }
         }
+        int gunChannelCount = channels.size();
         var cameraCurves = definition.cameraCurves();
         if (cameraCurves.size() > MAX_CURVES) {
             throw new ValidationException("Camera mode supports up to " + MAX_CURVES + " curves",
@@ -184,7 +191,7 @@ public final class RecoilPlan {
                 }
             }
         }
-        return new RecoilPlan(definition, variables, channels,
+        return new RecoilPlan(definition, variables, channels, gunChannelCount,
                 freezeGroups(byOrder), cameraSpeedChannels, cameraTransformChannels, freezeGroups(cameraByOrder));
     }
 

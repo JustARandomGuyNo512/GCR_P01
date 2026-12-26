@@ -82416,7 +82416,7 @@
 			"mirror_uv": false,
 			"autouv": 0,
 			"isOpen": true,
-			"primary_selected": true
+			"primary_selected": false
 		},
 		{
 			"name": "REAR_HAND",
@@ -82430,7 +82430,7 @@
 				"properties": {},
 				"temp_data": {}
 			},
-			"origin": [0, -13.2, 10.2],
+			"origin": [0, -8.2, 15.2],
 			"rotation": [0, 0, 0],
 			"color": 0,
 			"children": [],
@@ -82439,7 +82439,7 @@
 			"mirror_uv": false,
 			"autouv": 0,
 			"isOpen": false,
-			"primary_selected": false
+			"primary_selected": true
 		},
 		{
 			"name": "SHOULDER",
