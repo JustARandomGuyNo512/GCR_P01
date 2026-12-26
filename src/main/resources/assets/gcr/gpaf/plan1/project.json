@@ -451,6 +451,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
+          "amplitude": "(0.9 + rand1*0.2) *\n(r_heat1 * 0.3 + 0.7)",
           "timeScale": "1"
         }
       },
@@ -660,7 +661,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "timeScale": "sqrt(rpm)"
+          "amplitude": "1",
+          "timeScale": "sqrt(rpm)*\n(1.5 - r_heat1*0.5)"
         }
       },
       "rx": {
@@ -1016,7 +1018,7 @@
             "value": 0.0
           }
         ],
-        "order": 15,
+        "order": 25,
         "pivotWeights": [
           {
             "pivotId": "pivot_2",
@@ -2048,7 +2050,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey1*2 - 1",
+          "amplitude": "(noisey1*2 - 1) *\n(r_heat1 * 0.5 + 0.5)",
           "timeScale": "1"
         }
       },
@@ -2233,7 +2235,7 @@
             "value": -0.46166664
           },
           {
-            "time": 0.12477051,
+            "time": 0.11303704,
             "value": 0.0
           }
         ],
@@ -2261,7 +2263,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisex2*2-1",
+          "amplitude": "(noisex2-0.5)*2.5",
           "timeScale": "1"
         }
       },
@@ -2278,7 +2280,7 @@
             "value": 0.45
           },
           {
-            "time": 0.12477051,
+            "time": 0.113156766,
             "value": 0.0
           }
         ],
@@ -2306,7 +2308,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey2*2-1",
+          "amplitude": "(noisey2-0.5)*2.5",
           "timeScale": "1"
         }
       },
@@ -2357,6 +2359,7 @@
       }
     }
   ],
+  "cameraCurves": [],
   "globalAliases": [
     {
       "name": "rand1",
@@ -2397,16 +2400,23 @@
       "name": "noisex2",
       "namespace": "GCR",
       "variableName": "noiseRandX2"
+    },
+    {
+      "name": "r_heat1",
+      "namespace": "GCR",
+      "variableName": "recoilRandHeat"
     }
   ],
   "variablePool": {
     "inline": [],
     "params": [],
     "data": {
-      "X2HZ": 6.0,
-      "X1HZ": 2.5,
+      "Y2HZ": 8.5,
       "Y1HZ": 2.5,
-      "Y2HZ": 6.0
+      "randHeatDec": 0.1,
+      "randHeatInc": 0.15,
+      "X2HZ": 8.5,
+      "X1HZ": 2.5
     }
   }
 }

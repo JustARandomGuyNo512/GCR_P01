@@ -120,6 +120,30 @@ public final class RecoilPlan {
                 channels.add(new Channel(axis, track, amplitude, timeScale));
             }
         }
+        var cameraCurves = definition.cameraCurves();
+        if (cameraCurves.size() > MAX_CURVES) {
+            throw new ValidationException("Camera mode supports up to " + MAX_CURVES + " curves",
+                    "镜头模式最多可包含 " + MAX_CURVES + " 条曲线");
+        }
+        var cameraIds = new HashSet<String>();
+        for (Curve<AxisCurve> curve : cameraCurves) {
+            validateId(curve);
+            if (!cameraIds.add(curve.id())) {
+                throw invalid(curve, "duplicate curve ID", "曲线标识重复");
+            }
+            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases());
+            for (Axis axis : Axis.values()) {
+                AxisCurve track = curve.axis(axis);
+                validateAxis(curve, axis, track);
+                String amplitudeSource = track.coefficients().amplitude();
+                if (amplitudeSource != null) {
+                    coefficient(curve, axis, amplitudeSource, false, aliases);
+                }
+                coefficient(curve, axis, Objects.requireNonNullElse(track.coefficients().timeScale(), "1"),
+                        true, aliases);
+                resolvePivots(curve, axis, track.pivotWeights(), pivots);
+            }
+        }
         return new RecoilPlan(definition, variables, channels, byOrder.values().stream().flatMap(List::stream)
                 .map(group -> new Group(group.order(), group.target(), group.pivots(),
                         List.copyOf(group.axisIndices())))

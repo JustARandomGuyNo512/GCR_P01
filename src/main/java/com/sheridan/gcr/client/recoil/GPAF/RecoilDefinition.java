@@ -6,19 +6,25 @@ import com.sheridan.gcr.client.recoil.GPAF.curve.CurveAxis;
 import java.util.List;
 import java.util.Locale;
 
-public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
+public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
+                               List<Curve> cameraCurves, AliasScope globalAliases) {
     public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
     public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
 
     public RecoilDefinition {
-        pivots = List.copyOf(pivots);
-        curves = List.copyOf(curves);
+        pivots = pivots == null ? List.of() : List.copyOf(pivots);
+        curves = curves == null ? List.of() : List.copyOf(curves);
+        cameraCurves = cameraCurves == null ? List.of() : List.copyOf(cameraCurves);
         globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
     }
 
+    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
+        this(version, pivots, curves, List.of(), globalAliases);
+    }
+
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-        this(version, pivots, curves, AliasScope.EMPTY);
+        this(version, pivots, curves, List.of(), AliasScope.EMPTY);
     }
 
     public enum Target { ROTATION, TRANSLATION }

@@ -52,16 +52,19 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
 
 @OnlyIn(Dist.CLIENT)
 final class RecoilEditorScreen extends Screen {
+    private enum EditMode { GUN, CAMERA }
     private enum Panel { Node, Curve, Coefficients, Pivot, LocalAliases, GlobalAliases }
     private static final int MAX_STEPS = 32;
     private static final Axis[] AXES = Axis.values();
 
-    private record EditState(RecoilDefinition definition, ProjectVariables variables, int curveIndex, int pivotIndex,
+    private record EditState(RecoilDefinition definition, ProjectVariables variables, EditMode editMode,
+                             int gunCurveIndex, int cameraCurveIndex, int pivotIndex,
                              Panel panel, Axis axis, int nodeIndex, Map<Axis, BitSet> selection) {}
 
     private final Screen parent;
     private final String projectName;
-    private final List<CurveDraft> curves = new ArrayList<>();
+    private final EnumMap<EditMode, List<CurveDraft>> curveGroups = new EnumMap<>(EditMode.class);
+    private final EnumMap<EditMode, Integer> curveIndices = new EnumMap<>(EditMode.class);
     private final List<PivotDraft> pivots = new ArrayList<>();
     private RecoilDefinition savedDefinition;
     private ProjectVariables variables;
@@ -74,12 +77,13 @@ final class RecoilEditorScreen extends Screen {
     private RecoilCurveGraph graph;
     private UIElement inspector;
     private Label status;
+    private Selector<EditMode> modeSelector;
     private Selector<Integer> curveSelector;
     private Selector<Panel> panelSelector;
     private Selector<Axis> axisSelector;
     private final Toggle[] visibilityToggles = new Toggle[AXES.length];
+    private EditMode editMode = EditMode.GUN;
     private Panel panel = Panel.Node;
-    private int curveIndex;
     private int pivotIndex = -1;
     private int nodeIndex;
     private final EnumMap<Axis, BitSet> selectedNodes = new EnumMap<>(Axis.class);
@@ -98,9 +102,15 @@ final class RecoilEditorScreen extends Screen {
         super(Component.literal(text("GPAF Recoil Editor", "GPAF 后坐力编辑器")));
         this.parent = parent;
         this.projectName = projectName;
-        project.plan().definition().curves().forEach(curve -> curves.add(new CurveDraft(curve)));
+        var gunCurves = new ArrayList<CurveDraft>();
+        var cameraCurves = new ArrayList<CurveDraft>();
+        project.plan().definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
+        project.plan().definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
+        curveGroups.put(EditMode.GUN, gunCurves);
+        curveGroups.put(EditMode.CAMERA, cameraCurves);
+        curveIndices.put(EditMode.GUN, gunCurves.isEmpty() ? -1 : 0);
+        curveIndices.put(EditMode.CAMERA, cameraCurves.isEmpty() ? -1 : 0);
         project.plan().definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
-        curveIndex = curves.isEmpty() ? -1 : 0;
         pivotIndex = pivots.isEmpty() ? -1 : 0;
         globalAliases = project.plan().definition().globalAliases();
         savedDefinition = definition();
@@ -175,7 +185,7 @@ final class RecoilEditorScreen extends Screen {
 
         UIElement root = new UIElement().layout(l -> l.widthPercent(100).heightPercent(100)
                 .paddingAll(7).gapAll(5));
-        UIElement actions = row().layout(l -> l.flexWrap(FlexWrap.WRAP));
+        UIElement actions = row().layout(l -> l.flex(1).minWidth(0).flexWrap(FlexWrap.WRAP));
         actions.addChildren(button(text("Test", "测试"), this::startTest),
                 button(text("Apply", "应用"), this::applyToWeapon),
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
@@ -183,6 +193,11 @@ final class RecoilEditorScreen extends Screen {
                 button(optionLabel(Panel.GlobalAliases), () -> selectPanel(Panel.GlobalAliases)),
                 button(text("Save", "保存"), this::save),
                 button(text("Projects", "工程列表"), this::onClose));
+        modeSelector = option(EditMode.values(), editMode, this::selectEditMode)
+                .selectorStyle(style -> style.maxItemCount(EditMode.values().length));
+        modeSelector.layout(l -> l.width(68).height(17).flexShrink(0));
+        modeSelector.style(s -> s.tooltips(Component.literal(text("Recoil edit mode", "后坐力编辑模式"))));
+        UIElement topBar = row().layout(l -> l.widthPercent(100)).addChildren(actions, modeSelector);
         var name = label(projectName);
         name.layout(l -> l.minWidth(0).maxWidthPercent(100));
         name.textStyle(s -> s.textWrap(TextWrap.HOVER_ROLL));
@@ -190,8 +205,11 @@ final class RecoilEditorScreen extends Screen {
         UIElement controls = row();
         curveSelector = new Selector<>();
         curveSelector.layout(l -> l.flex(1).height(17));
-        curveSelector.setCandidateUIProvider(index -> label(index != null && index < curves.size()
-                ? curveLabel(curves.get(index).id()) : ""));
+        curveSelector.setCandidateUIProvider(index -> {
+            List<CurveDraft> current = curves();
+            return label(index != null && index >= 0 && index < current.size()
+                    ? curveLabel(current.get(index).id()) : "");
+        });
         refreshCurves();
         curveSelector.setOnValueChanged(this::selectCurve);
 
@@ -235,7 +253,7 @@ final class RecoilEditorScreen extends Screen {
         workspace.addChildren(left, right);
 
         status = label(message.isEmpty() ? text("Drag nodes  ·  Wheel zoom  ·  RMB pan  ·  MMB add", "拖拽节点 · 滚轮缩放 · 右键平移 · 中键插入") : message);
-        root.addChildren(actions, workspace, status);
+        root.addChildren(topBar, workspace, status);
         rebuildInspector();
 
         ModularUI ui = new ModularUI(UI.of(root));
@@ -290,7 +308,7 @@ final class RecoilEditorScreen extends Screen {
                     aliases -> globalAliases = aliases));
             return;
         }
-        if (curves.isEmpty()) {
+        if (curves().isEmpty()) {
             inspector.addChild(label(text("Add a curve to start", "添加一条曲线开始编辑")));
             return;
         }
@@ -582,9 +600,11 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         PivotDraft pivot = pivots.get(pivotIndex);
-        var users = curves.stream().filter(curve -> Arrays.stream(AXES).map(curve::axis)
-                .flatMap(track -> track.pivotWeights.stream())
-                .anyMatch(weight -> pivot.id.equals(weight.pivotId()))).map(CurveDraft::id).toList();
+        var users = curveGroups.values().stream().flatMap(List::stream)
+                .filter(curve -> Arrays.stream(AXES).map(curve::axis)
+                        .flatMap(track -> track.pivotWeights.stream())
+                        .anyMatch(weight -> pivot.id.equals(weight.pivotId())))
+                .map(CurveDraft::id).toList();
         if (!users.isEmpty()) {
             setStatus(text("Change the pivot on these curves first · ", "请先为这些曲线改选枢轴 · ")
                     + String.join(", ", users));
@@ -596,13 +616,14 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void addCurve() {
-        if (curves.size() >= RecoilPlan.MAX_CURVES) {
+        List<CurveDraft> current = curves();
+        if (current.size() >= RecoilPlan.MAX_CURVES) {
             setStatus(text("Curve limit reached", "曲线数已达上限"));
             return;
         }
         var ids = new HashSet<String>();
         var orders = new HashSet<Integer>();
-        for (CurveDraft curve : curves) {
+        for (CurveDraft curve : current) {
             ids.add(curve.id());
             for (Axis component : AXES) {
                 orders.add(curve.axis(component).order);
@@ -626,21 +647,23 @@ final class RecoilEditorScreen extends Screen {
         var rotation = new AxisCurve(true, true, nodes, order, List.of(ORIGIN_WEIGHT), Interpolation.SMOOTH,
                 EventPolicy.SINGLE, 0f, timing, variables, 0f, Coefficients.DEFAULT);
         var curve = new RecoilDefinition.Curve("curve_" + suffix, translation, translation, translation, rotation, rotation, rotation);
-        curves.add(new CurveDraft(curve));
-        curveIndex = curves.size() - 1;
+        current.add(new CurveDraft(curve));
+        setCurveIndex(current.size() - 1);
         refreshCurves();
-        selectCurve(curveIndex);
+        selectCurve(curveIndex());
         selectPanel(Panel.Node);
     }
 
     private void deleteCurve() {
-        if (curves.isEmpty()) {
+        List<CurveDraft> current = curves();
+        if (current.isEmpty()) {
             return;
         }
-        String deleted = curves.remove(curveIndex).id();
-        curveIndex = Math.min(curveIndex, curves.size() - 1);
+        int index = curveIndex();
+        String deleted = current.remove(index).id();
+        setCurveIndex(Math.min(index, current.size() - 1));
         refreshCurves();
-        selectCurve(curveIndex);
+        selectCurve(curveIndex());
         setStatus(text("Deleted curve · ", "已删除曲线 · ") + deleted);
     }
 
@@ -661,13 +684,35 @@ final class RecoilEditorScreen extends Screen {
                 incoming ? node.tangentOut() : Float.valueOf(slope)));
     }
 
-    private void refreshCurves() {
-        curveSelector.setCandidates(java.util.stream.IntStream.range(0, curves.size()).boxed().toList());
-        curveSelector.setSelected(curveIndex < 0 ? null : curveIndex, false);
+    private void selectEditMode(EditMode mode) {
+        if (mode == null || mode == editMode) {
+            return;
+        }
+        finishDrag();
+        editMode = mode;
+        List<CurveDraft> current = curves();
+        int index = curveIndex();
+        if (index >= current.size()) {
+            setCurveIndex(current.size() - 1);
+        } else if (index < 0 && !current.isEmpty()) {
+            setCurveIndex(0);
+        }
+        refreshCurves();
+        refreshVisibilityToggles();
+        setEditingAxis(primaryAxis());
+        graph.fit();
+        rebuildInspector();
     }
 
-    private void selectCurve(int index) {
-        curveIndex = index;
+    private void refreshCurves() {
+        List<CurveDraft> current = curves();
+        curveSelector.setCandidates(java.util.stream.IntStream.range(0, current.size()).boxed().toList());
+        int index = curveIndex();
+        curveSelector.setSelected(index < 0 ? null : index, false);
+    }
+
+    private void selectCurve(Integer index) {
+        setCurveIndex(index == null ? -1 : index);
         refreshVisibilityToggles();
         setEditingAxis(primaryAxis());
         graph.fit();
@@ -804,7 +849,7 @@ final class RecoilEditorScreen extends Screen {
     }
 
     Axis axis() { return axis; }
-    boolean hasCurve() { return curveIndex >= 0; }
+    boolean hasCurve() { return curveIndex() >= 0; }
     boolean isAxisVisible(Axis axis) { return hasCurve() && draft().axis(axis).visible; }
     CurveAxis curveAxis(Axis axis) { return draft().axis(axis); }
     boolean isNodeSelected(Axis axis, int index) {
@@ -812,7 +857,10 @@ final class RecoilEditorScreen extends Screen {
         return selection != null && selection.get(index);
     }
     RecoilCurveGraph.SelectionBox selectionBox() { return selectionBox; }
-    private CurveDraft draft() { return curves.get(curveIndex); }
+    private List<CurveDraft> curves() { return curveGroups.get(editMode); }
+    private int curveIndex() { return curveIndices.get(editMode); }
+    private void setCurveIndex(int index) { curveIndices.put(editMode, index); }
+    private CurveDraft draft() { return curves().get(curveIndex()); }
     private List<Node> axisNodes() { return axisNodes(axis); }
     private List<Node> axisNodes(Axis axis) { return draft().axis(axis).nodes(); }
 
@@ -1081,7 +1129,8 @@ final class RecoilEditorScreen extends Screen {
     private EditState snapshot() {
         var selection = new EnumMap<Axis, BitSet>(Axis.class);
         selectedNodes.forEach((component, nodes) -> selection.put(component, (BitSet) nodes.clone()));
-        return new EditState(definition(), variables, curveIndex, pivotIndex, panel, axis, nodeIndex, selection);
+        return new EditState(definition(), variables, editMode, curveIndices.get(EditMode.GUN),
+                curveIndices.get(EditMode.CAMERA), pivotIndex, panel, axis, nodeIndex, selection);
     }
 
     private void remember(EditState before, UIElement textField) {
@@ -1108,18 +1157,25 @@ final class RecoilEditorScreen extends Screen {
         undoCount++;
         graph.getModularUI().clearFocus();
         editingTextField = null;
-        curves.clear();
-        previous.definition().curves().forEach(curve -> curves.add(new CurveDraft(curve)));
+        List<CurveDraft> gunCurves = curveGroups.get(EditMode.GUN);
+        List<CurveDraft> cameraCurves = curveGroups.get(EditMode.CAMERA);
+        gunCurves.clear();
+        previous.definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
+        cameraCurves.clear();
+        previous.definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
         pivots.clear();
         previous.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
         variables = previous.variables();
         globalAliases = previous.definition().globalAliases();
-        curveIndex = previous.curveIndex();
+        editMode = previous.editMode();
+        curveIndices.put(EditMode.GUN, previous.gunCurveIndex());
+        curveIndices.put(EditMode.CAMERA, previous.cameraCurveIndex());
         pivotIndex = previous.pivotIndex();
         axis = previous.axis();
         nodeIndex = previous.nodeIndex();
         selectedNodes.clear();
         selectedNodes.putAll(previous.selection());
+        modeSelector.setSelected(editMode, false);
         refreshCurves();
         refreshVisibilityToggles();
         graph.fit();
@@ -1138,7 +1194,9 @@ final class RecoilEditorScreen extends Screen {
 
     private RecoilDefinition definition() {
         return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
-                curves.stream().map(CurveDraft::definition).toList(), globalAliases);
+                curveGroups.get(EditMode.GUN).stream().map(CurveDraft::definition).toList(),
+                curveGroups.get(EditMode.CAMERA).stream().map(CurveDraft::definition).toList(),
+                globalAliases);
     }
 
     private RecoilPlan compile() {
@@ -1294,6 +1352,8 @@ final class RecoilEditorScreen extends Screen {
 
     private static String optionLabel(Enum<?> value) {
         return switch ((Object) value) {
+            case EditMode.GUN -> text("Gun", "枪械");
+            case EditMode.CAMERA -> text("Camera", "镜头");
             case Panel.Node -> text("Node", "节点");
             case Panel.Curve -> text("Curve", "曲线");
             case Panel.Coefficients -> text("Coefficients", "系数");
