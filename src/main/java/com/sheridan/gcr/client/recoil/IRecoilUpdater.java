@@ -11,6 +11,7 @@ import org.joml.Vector2f;
 public interface IRecoilUpdater {
     void update(double timeDist);
     void onShoot(Player player);
+    default void onGunEquip() {}
     void applyImpulse(float impulseZ, float pitch, float yaw, float globalPitch, float globalYaw, float shakeRoll);
     void applyTransformPost(PoseStack poseStack, boolean aiming, float particleTicks, IGunModel model);
     float getGunKickPitch();

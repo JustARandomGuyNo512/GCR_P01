@@ -7,7 +7,6 @@ import com.sheridan.gcr.client.recoil.GPAF.variables.ProgrammaticVariableProvide
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
-import com.sheridan.gcr.client.recoil.IRecoilUpdater;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -15,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.DoubleSupplier;
 
 /** Registration entry point for integrations that supply variables to the GPAF editor. */
@@ -22,8 +22,36 @@ import java.util.function.DoubleSupplier;
 public final class RecoilVariableProviders {
     public record ShotRandoms(double shotRand1, double shotRand2, double shotRand3) {}
 
-    // The editor reads one complete snapshot published by the weapon thread or test screen.
-    private static volatile RecoilShot latest = RecoilShot.EMPTY;
+    public record ShotConfig(double x1Hz, double y1Hz, double x2Hz, double y2Hz,
+                             double randHeatInc, double randHeatDec) {
+        public static final ShotConfig DEFAULT = new ShotConfig(
+                RecoilShot.X1.defaultValue(),
+                RecoilShot.Y1.defaultValue(),
+                RecoilShot.X2.defaultValue(),
+                RecoilShot.Y2.defaultValue(),
+                RecoilShot.INC.defaultValue(),
+                RecoilShot.DEC.defaultValue()
+        );
+
+
+        public ShotConfig {
+            x1Hz = sanitize(x1Hz, RecoilShot.X1);
+            y1Hz = sanitize(y1Hz, RecoilShot.Y1);
+            x2Hz = sanitize(x2Hz, RecoilShot.X2);
+            y2Hz = sanitize(y2Hz, RecoilShot.Y2);
+            randHeatInc = sanitize(randHeatInc, RecoilShot.INC);
+            randHeatDec = sanitize(randHeatDec, RecoilShot.DEC);
+        }
+
+        private static double sanitize(double value, VariableDefinition parameter) {
+            return Double.isFinite(value) && value >= 0.0 ? value : parameter.defaultValue();
+        }
+    }
+
+    // Lock-free immutable snapshot published by RecoilHandler (onShoot / update / onGunEquip)
+    // and read lock-free by any IRecoilUpdater and the editor preview.
+    private static final AtomicReference<RecoilShot> LATEST = new AtomicReference<>(RecoilShot.EMPTY);
+    private static volatile ShotConfig shotConfig = ShotConfig.DEFAULT;
     private static final VariableRegistry PROGRAMMATIC = new VariableRegistry();
     private static final Map<String, ParamVariableProvider.Binding> PARAM_BINDINGS = new LinkedHashMap<>();
 
@@ -41,19 +69,19 @@ public final class RecoilVariableProviders {
                         new VariableDefinition("shootCount", "Number of consecutive shots fired.", 0.0, 0.0, null,
                                 VariableDefinition.Source.PROGRAMMATIC),
                         () -> Client.WEAPON_STATUS.fireCount, "com.sheridan.gcr.Client.WEAPON_STATUS.fireCount"),
-                shotBinding("shotRand1", (shot, now) -> shot.randoms().shotRand1()),
-                shotBinding("shotRand2", (shot, now) -> shot.randoms().shotRand2()),
-                shotBinding("shotRand3", (shot, now) -> shot.randoms().shotRand3()),
-                noiseBinding("noiseRandX1", RecoilShot.X1, (shot, now) -> shot.noiseRandX1()),
-                noiseBinding("noiseRandY1", RecoilShot.Y1, (shot, now) -> shot.noiseRandY1()),
-                noiseBinding("noiseRandX2", RecoilShot.X2, (shot, now) -> shot.noiseRandX2()),
-                noiseBinding("noiseRandY2", RecoilShot.Y2, (shot, now) -> shot.noiseRandY2()),
+                shotBinding("shotRand1", () -> shotRandoms().shotRand1()),
+                shotBinding("shotRand2", () -> shotRandoms().shotRand2()),
+                shotBinding("shotRand3", () -> shotRandoms().shotRand3()),
+                noiseBinding("noiseRandX1", RecoilShot.X1, RecoilVariableProviders::noiseRandX1),
+                noiseBinding("noiseRandY1", RecoilShot.Y1, RecoilVariableProviders::noiseRandY1),
+                noiseBinding("noiseRandX2", RecoilShot.X2, RecoilVariableProviders::noiseRandX2),
+                noiseBinding("noiseRandY2", RecoilShot.Y2, RecoilVariableProviders::noiseRandY2),
                 new ProgrammaticVariableProvider.Binding(
                         new VariableDefinition("recoilRandHeat", "Adds Data.randHeatInc (default "
                                 + RecoilShot.INC.defaultValue() + ") per shot. After one fire interval + 0.05 s, "
                                 + "loses Data.randHeatDec (default " + RecoilShot.DEC.defaultValue() + ") per second.",
                                 0.0, 0.0, 1.0, VariableDefinition.Source.PROGRAMMATIC),
-                        (ShotReader) RecoilShot::heatAt,
+                        RecoilVariableProviders::recoilRandHeat,
                         RecoilVariableProviders.class.getName() + ".recoilRandHeat()"))));
     }
 
@@ -63,17 +91,7 @@ public final class RecoilVariableProviders {
         return Client.WEAPON_STATUS.getFireIntervalNanos() / 100_000_000.0;
     }
 
-    // The preview uses wall time. Expressions must use the scheduled shot's own timestamp and history.
-    interface ShotReader extends DoubleSupplier {
-        double read(RecoilShot shot, long now);
-
-        @Override
-        default double getAsDouble() {
-            return read(latest, System.nanoTime());
-        }
-    }
-
-    private static ProgrammaticVariableProvider.Binding shotBinding(String name, ShotReader value) {
+    private static ProgrammaticVariableProvider.Binding shotBinding(String name, DoubleSupplier value) {
         return new ProgrammaticVariableProvider.Binding(
                 new VariableDefinition(name, "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
                         VariableDefinition.Source.PROGRAMMATIC),
@@ -81,11 +99,11 @@ public final class RecoilVariableProviders {
     }
 
     public static ShotRandoms shotRandoms() {
-        return latest.randoms();
+        return LATEST.get().randoms();
     }
 
     private static ProgrammaticVariableProvider.Binding noiseBinding(String name, VariableDefinition frequency,
-                                                                    ShotReader value) {
+                                                                    DoubleSupplier value) {
         String description = "SmoothNoise1D sampled per shot. Data." + frequency.name()
                 + " controls frequency (default " + frequency.defaultValue() + " Hz).";
         return new ProgrammaticVariableProvider.Binding(
@@ -94,46 +112,56 @@ public final class RecoilVariableProviders {
     }
 
     public static double noiseRandX1() {
-        return latest.noiseRandX1();
+        return LATEST.get().noiseRandX1();
     }
 
     public static double noiseRandY1() {
-        return latest.noiseRandY1();
+        return LATEST.get().noiseRandY1();
     }
 
     public static double noiseRandX2() {
-        return latest.noiseRandX2();
+        return LATEST.get().noiseRandX2();
     }
 
     public static double noiseRandY2() {
-        return latest.noiseRandY2();
+        return LATEST.get().noiseRandY2();
     }
 
     public static double recoilRandHeat() {
-        return latest.heatAt(System.nanoTime());
+        return LATEST.get().currentHeat();
     }
 
-    static void publish(RecoilShot shot) {
-        latest = shot;
+    public static void setShotConfig(ShotConfig config) {
+        shotConfig = config == null ? ShotConfig.DEFAULT : config;
     }
 
-    public static void onGunEquip(IRecoilUpdater updater) {
-        latest = RecoilShot.EMPTY;
-        if (updater instanceof GPAFRecoilUpdater gpaf) {
-            gpaf.clearShots();
-        }
+    public static void resetShotConfig() {
+        shotConfig = ShotConfig.DEFAULT;
     }
 
-    public static void onShoot(IRecoilUpdater updater) {
-        // GPAF samples with the project's Data and the exact shot timestamp in RecoilInstance.
-        if (!(updater instanceof GPAFRecoilUpdater)) {
-            onShoot();
-        }
+    public static void onGunEquip() {
+        LATEST.set(RecoilShot.EMPTY);
     }
 
     public static void onShoot() {
-        latest = latest.next(System.nanoTime(), Client.WEAPON_STATUS.getFireIntervalNanos() * 1e-9,
-                ThreadLocalRandom.current().nextLong(), null);
+        onShoot(System.nanoTime(), Client.WEAPON_STATUS.getFireIntervalNanos() * 1e-9);
+    }
+
+    public static void onShoot(long nowNanos, double intervalSeconds) {
+        long seed = ThreadLocalRandom.current().nextLong();
+        ShotConfig config = shotConfig;
+        LATEST.updateAndGet(prev -> prev.next(nowNanos, intervalSeconds, seed, config));
+    }
+
+    public static void update(double deltaSeconds) {
+        RecoilShot shot = LATEST.get();
+        if (shot.currentHeat() <= 0.0) {
+            return;
+        }
+        double nextHeat = shot.heatAt(System.nanoTime());
+        if (nextHeat != shot.currentHeat()) {
+            LATEST.compareAndSet(shot, shot.withCurrentHeat(nextHeat));
+        }
     }
 
     /** Register during editor setup. The provider owns preview values and its Java expressions. */

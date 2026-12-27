@@ -3744,17 +3744,17 @@
       "variableName": "adsProgress"
     }
   ],
-  "finalized": false,
+  "finalized": true,
   "variablePool": {
     "inline": [],
     "params": [],
     "data": {
-      "randHeatInc": 0.15,
-      "X2HZ": 10.0,
       "X1HZ": 3.5,
-      "Y2HZ": 10.0,
+      "X2HZ": 10.0,
+      "randHeatInc": 0.15,
+      "randHeatDec": 0.1,
       "Y1HZ": 4.0,
-      "randHeatDec": 0.1
+      "Y2HZ": 10.0
     }
   }
 }

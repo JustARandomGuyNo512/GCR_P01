@@ -9,9 +9,9 @@ import net.neoforged.api.distmarker.OnlyIn;
 import java.util.List;
 import java.util.SplittableRandom;
 
-/** Immutable per-shot inputs. Live fire and scheduled test shots have separate histories. */
+/** Immutable per-shot variable pool snapshot. */
 @OnlyIn(Dist.CLIENT)
-record RecoilShot(long time, double interval, double heat, double decay,
+record RecoilShot(long time, double interval, double shotHeat, double currentHeat, double decay,
                   RecoilVariableProviders.ShotRandoms randoms, Noise noise,
                   double noiseRandX1, double noiseRandY1, double noiseRandX2, double noiseRandY2) {
     static final VariableDefinition X1 = parameter("X1HZ", 2.0, "noiseRandX1 frequency (Hz)");
@@ -22,7 +22,7 @@ record RecoilShot(long time, double interval, double heat, double decay,
     static final VariableDefinition DEC = parameter("randHeatDec", 1.0, "Heat lost per second");
     static final List<VariableDefinition> PARAMETERS = List.of(X1, Y1, X2, Y2, INC, DEC);
 
-    static final RecoilShot EMPTY = new RecoilShot(0, 0, 0, 0,
+    static final RecoilShot EMPTY = new RecoilShot(0, 0, 0, 0, 0,
             new RecoilVariableProviders.ShotRandoms(0, 0, 0), null, 0, 0, 0, 0);
 
     private static VariableDefinition parameter(String name, double value, String description) {
@@ -37,20 +37,43 @@ record RecoilShot(long time, double interval, double heat, double decay,
         }
     }
 
-    double heatAt(long now) {
-        double coolingSeconds = Math.max(0, (now - time) * 1e-9 - interval - 0.05);
-        return Math.max(0, heat - coolingSeconds * decay);
+    static RecoilVariableProviders.ShotConfig configFrom(VariableRegistry registry) {
+        if (registry == null) {
+            return RecoilVariableProviders.ShotConfig.DEFAULT;
+        }
+        return new RecoilVariableProviders.ShotConfig(
+                read(registry, X1),
+                read(registry, Y1),
+                read(registry, X2),
+                read(registry, Y2),
+                read(registry, INC),
+                read(registry, DEC)
+        );
     }
 
-    RecoilShot next(long now, double intervalSeconds, long seed, VariableRegistry registry) {
+    double heatAt(long now) {
+        if (shotHeat <= 0.0) {
+            return 0.0;
+        }
+        double coolingSeconds = Math.max(0.0, (now - time) * 1e-9 - interval - 0.05);
+        return Math.max(0.0, shotHeat - coolingSeconds * decay);
+    }
+
+    RecoilShot withCurrentHeat(double cooledHeat) {
+        return new RecoilShot(time, interval, shotHeat, cooledHeat, decay,
+                randoms, noise, noiseRandX1, noiseRandY1, noiseRandX2, noiseRandY2);
+    }
+
+    RecoilShot next(long now, double intervalSeconds, long seed, RecoilVariableProviders.ShotConfig config) {
+        RecoilVariableProviders.ShotConfig cfg = config == null ? RecoilVariableProviders.ShotConfig.DEFAULT : config;
         var random = new SplittableRandom(seed);
         var samples = new RecoilVariableProviders.ShotRandoms(random.nextDouble(), random.nextDouble(), random.nextDouble());
         Noise source = noise == null ? new Noise(now, random) : noise;
         double seconds = (now - source.start) * 1e-9;
-        double nextHeat = Math.min(1, heatAt(now) + read(registry, INC));
-        return new RecoilShot(now, intervalSeconds, nextHeat, read(registry, DEC), samples, source,
-                sample(source.x1, seconds, read(registry, X1)), sample(source.y1, seconds, read(registry, Y1)),
-                sample(source.x2, seconds, read(registry, X2)), sample(source.y2, seconds, read(registry, Y2)));
+        double nextHeat = Math.min(1.0, heatAt(now) + cfg.randHeatInc());
+        return new RecoilShot(now, intervalSeconds, nextHeat, nextHeat, cfg.randHeatDec(), samples, source,
+                sample(source.x1, seconds, cfg.x1Hz()), sample(source.y1, seconds, cfg.y1Hz()),
+                sample(source.x2, seconds, cfg.x2Hz()), sample(source.y2, seconds, cfg.y2Hz()));
     }
 
     private static double read(VariableRegistry registry, VariableDefinition parameter) {
@@ -58,7 +81,7 @@ record RecoilShot(long time, double interval, double heat, double decay,
             return parameter.defaultValue();
         }
         double value = registry.get(ProjectVariables.DATA_NAMESPACE, parameter.name());
-        return value >= 0 ? value : parameter.defaultValue();
+        return Double.isFinite(value) && value >= 0.0 ? value : parameter.defaultValue();
     }
 
     private static double sample(SmoothNoise1D noise, double seconds, double frequency) {

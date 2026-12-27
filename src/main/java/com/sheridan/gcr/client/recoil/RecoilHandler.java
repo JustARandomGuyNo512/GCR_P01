@@ -3,7 +3,6 @@ package com.sheridan.gcr.client.recoil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
 import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
-import com.sheridan.gcr.client.recoil.test.DemoRecoilUpdater;
 
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -26,14 +25,16 @@ public class RecoilHandler {
     }
 
     public void update(float delta) {
-        if (recoilUpdater != null) {
-            recoilUpdater.update(delta);
+        RecoilVariableProviders.update(delta);
+        IRecoilUpdater updater = recoilUpdater;
+        if (updater != null) {
+            updater.update(delta);
         }
     }
 
     public void onShoot(Player player) {
+        RecoilVariableProviders.onShoot();
         IRecoilUpdater updater = recoilUpdater;
-        RecoilVariableProviders.onShoot(updater);
         if (updater != null) {
             try {
                 updater.onShoot(player);
@@ -41,9 +42,18 @@ public class RecoilHandler {
         }
     }
 
+    public void onGunEquip() {
+        RecoilVariableProviders.onGunEquip();
+        IRecoilUpdater updater = recoilUpdater;
+        if (updater != null) {
+            updater.onGunEquip();
+        }
+    }
+
     public void applyTransformPost(PoseStack poseStack, boolean aiming, float particleTicks, IGunModel model) {
-        if (recoilUpdater != null) {
-            recoilUpdater.applyTransformPost(poseStack, aiming, particleTicks, model);
+        IRecoilUpdater updater = recoilUpdater;
+        if (updater != null) {
+            updater.applyTransformPost(poseStack, aiming, particleTicks, model);
         }
     }
 

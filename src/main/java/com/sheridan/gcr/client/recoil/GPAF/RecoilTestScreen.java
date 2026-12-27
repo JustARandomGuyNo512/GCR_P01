@@ -103,7 +103,15 @@ final class RecoilTestScreen extends Screen {
         nextShot = now + interval;
         remaining = count - 1;
         automatic = repeat && mouseHeld();
-        updater.testShot(player, stack, gun, now, interval);
+        fireTestShot(now);
+    }
+
+    private void fireTestShot(long shotTime) {
+        if (!gunEnabled && !cameraEnabled) {
+            return;
+        }
+        RecoilVariableProviders.onShoot(shotTime, interval * 1e-9);
+        updater.testShot(player, stack, gun, shotTime, interval);
     }
 
     private boolean canTest() {
@@ -135,7 +143,7 @@ final class RecoilTestScreen extends Screen {
     private void advance(long now) {
         int shots = 0;
         while ((automatic || remaining > 0) && now - nextShot >= 0L && shots < MAX_SHOTS_PER_FRAME) {
-            updater.testShot(player, stack, gun, nextShot, interval);
+            fireTestShot(nextShot);
             nextShot += interval;
             if (!automatic) {
                 remaining--;
