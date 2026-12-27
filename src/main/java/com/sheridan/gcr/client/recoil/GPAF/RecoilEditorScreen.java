@@ -71,6 +71,7 @@ final class RecoilEditorScreen extends Screen {
     private ProjectVariables savedVariables;
     private AliasScope globalAliases;
     private boolean finalized;
+    private String activePreset;
     private final ArrayDeque<EditState> undoHistory = new ArrayDeque<>();
     private UIElement editingTextField;
     private long undoCount;
@@ -117,6 +118,8 @@ final class RecoilEditorScreen extends Screen {
         pivotIndex = pivots.isEmpty() ? -1 : 0;
         globalAliases = project.plan().definition().globalAliases();
         finalized = project.plan().definition().finalized();
+        String loadedPreset = project.plan().definition().activePreset();
+        activePreset = finalized && RecoilPlanFiles.hasPreset(projectName, loadedPreset) ? loadedPreset : null;
         savedDefinition = definition();
         variables = project.variables();
         savedVariables = variables;
@@ -200,9 +203,16 @@ final class RecoilEditorScreen extends Screen {
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Variables", "变量池"), this::openVariables),
                 button(optionLabel(Panel.GlobalAliases), () -> selectPanel(Panel.GlobalAliases)),
-                finalizeButton,
-                button(text("Save", "保存"), this::save),
-                button(text("Projects", "工程列表"), this::onClose));
+                finalizeButton);
+        if (finalized) {
+            var presetsButton = button(text("Presets", "存档列表"), this::openPresets);
+            if (activePreset != null) {
+                presetsButton.style(s -> s.tooltips(Component.literal(
+                        text("Active preset · ", "当前加载存档 · ") + activePreset)));
+            }
+            actions.addChildren(presetsButton, button(text("Save preset", "存档参数"), this::openSavePreset));
+        }
+        actions.addChild(button(text("Save", "保存"), this::save));
         modeSelector = option(EditMode.values(), editMode, this::selectEditMode)
                 .selectorStyle(style -> style.maxItemCount(EditMode.values().length));
         modeSelector.layout(l -> l.width(68).height(17).flexShrink(0));
@@ -265,7 +275,7 @@ final class RecoilEditorScreen extends Screen {
         right.addChildren(panelSelector, axisSelector, settingsScroll);
         workspace.addChildren(left, right);
 
-        status = label(message.isEmpty() ? text("Drag nodes  ·  Wheel zoom  ·  RMB pan  ·  MMB add", "拖拽节点 · 滚轮缩放 · 右键平移 · 中键插入") : message);
+        status = label(message.isEmpty() ? defaultStatusMessage() : message);
         root.addChildren(topBar, workspace, status);
         rebuildInspector();
 
@@ -308,6 +318,7 @@ final class RecoilEditorScreen extends Screen {
             minecraft.setScreen(new ConfirmScreen(confirmed -> {
                 if (confirmed) {
                     finalized = false;
+                    activePreset = null;
                     undoHistory.clear();
                     message = text("Finalization revoked (full editing unlocked)", "已撤销定稿（已恢复完整编辑）");
                 }
@@ -318,6 +329,133 @@ final class RecoilEditorScreen extends Screen {
                             "撤销定稿将解除结构锁定，修改结构后已有的数值配置存档可能加载错误。")),
                     Component.literal(text("Unfinalize", "确认撤销定稿")),
                     CommonComponents.GUI_CANCEL));
+        }
+    }
+
+    private String defaultStatusMessage() {
+        String hint = text("Drag nodes  ·  Wheel zoom  ·  RMB pan  ·  MMB add", "拖拽节点 · 滚轮缩放 · 右键平移 · 中键插入");
+        if (finalized && activePreset != null) {
+            return text("Preset: ", "当前存档：") + activePreset + "  ·  " + hint;
+        }
+        return hint;
+    }
+
+    String activePreset() {
+        return finalized ? activePreset : null;
+    }
+
+    private void openPresets() {
+        if (!finalized) {
+            return;
+        }
+        finishDrag();
+        minecraft.setScreen(new RecoilPresetsScreen(this, projectName));
+    }
+
+    private void openSavePreset() {
+        if (!finalized) {
+            return;
+        }
+        finishDrag();
+        minecraft.setScreen(new RecoilPresetsScreen.SavePrompt(this));
+    }
+
+    String createPreset(String name) {
+        if (!finalized) {
+            return text("Finalize the plan before saving a preset.", "请先定稿方案后再存档参数。");
+        }
+        RecoilPlan plan = compile();
+        if (plan == null) {
+            return message;
+        }
+        RecoilParamPreset preset = RecoilParamPreset.capture(plan.definition(), variables);
+        try {
+            RecoilPlanFiles.createPreset(projectName, name, preset);
+            activePreset = name;
+            RecoilDefinition withPointer = definition();
+            RecoilPlan updatedPlan = RecoilPlan.compile(withPointer, variables.registry());
+            RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(updatedPlan, variables));
+            savedDefinition = updatedPlan.definition();
+            savedVariables = variables;
+            message = text("Parameter preset saved · ", "已创建参数存档 · ") + name;
+            return null;
+        } catch (IOException | IllegalArgumentException e) {
+            return RecoilText.diagnostic(e);
+        }
+    }
+
+    String loadPreset(String name) {
+        if (!finalized) {
+            return text("Finalize the plan before loading a preset.", "请先定稿方案后再加载参数存档。");
+        }
+        try {
+            RecoilParamPreset preset = RecoilPlanFiles.loadPreset(projectName, name);
+            RecoilPlanFiles.Project merged = preset.applyTo(definition(), variables, name);
+            RecoilPlanFiles.save(projectName, merged);
+            RecoilPlanFiles.savePreset(projectName, name,
+                    RecoilParamPreset.capture(merged.plan().definition(), merged.variables()));
+            applyLoadedProject(merged, name);
+            message = text("Loaded parameter preset · ", "已加载参数存档 · ") + name;
+            return null;
+        } catch (IOException | IllegalArgumentException e) {
+            return RecoilText.diagnostic(e);
+        }
+    }
+
+    private void applyLoadedProject(RecoilPlanFiles.Project project, String presetName) {
+        finishDrag();
+        undoHistory.clear();
+        List<CurveDraft> gunCurves = curveGroups.get(EditMode.GUN);
+        List<CurveDraft> cameraCurves = curveGroups.get(EditMode.CAMERA);
+        gunCurves.clear();
+        project.plan().definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
+        cameraCurves.clear();
+        project.plan().definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
+        variables = project.variables();
+        activePreset = presetName;
+        for (EditMode mode : EditMode.values()) {
+            List<CurveDraft> group = curveGroups.get(mode);
+            int idx = curveIndices.get(mode);
+            if (group.isEmpty()) {
+                curveIndices.put(mode, -1);
+            } else if (idx < 0 || idx >= group.size()) {
+                curveIndices.put(mode, 0);
+            }
+        }
+        savedDefinition = definition();
+        savedVariables = variables;
+        setEditingAxis(primaryAxis());
+    }
+
+    void onPresetRenamed(String oldName, String newName) {
+        if (Objects.equals(activePreset, oldName)) {
+            activePreset = newName;
+            RecoilPlan plan = compile();
+            if (plan != null) {
+                try {
+                    RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+                    savedDefinition = plan.definition();
+                    savedVariables = variables;
+                } catch (IOException ignored) {
+                    // Project pointer will still be saved on next manual save.
+                }
+            }
+        }
+    }
+
+    void onPresetDeleted(String name) {
+        if (Objects.equals(activePreset, name)) {
+            activePreset = null;
+            RecoilPlan plan = compile();
+            if (plan != null) {
+                try {
+                    RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+                    savedDefinition = plan.definition();
+                    savedVariables = variables;
+                } catch (IOException ignored) {
+                    // Project pointer will still be cleared on next manual save.
+                }
+            }
         }
     }
 
@@ -1375,7 +1513,7 @@ final class RecoilEditorScreen extends Screen {
         return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
                 curveGroups.get(EditMode.GUN).stream().map(CurveDraft::definition).toList(),
                 curveGroups.get(EditMode.CAMERA).stream().map(CurveDraft::definition).toList(),
-                globalAliases, finalized);
+                globalAliases, finalized, finalized ? activePreset : null);
     }
 
     private RecoilPlan compile() {
@@ -1441,9 +1579,16 @@ final class RecoilEditorScreen extends Screen {
         }
         try {
             RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+            if (finalized && activePreset != null) {
+                RecoilPlanFiles.savePreset(projectName, activePreset,
+                        RecoilParamPreset.capture(plan.definition(), variables));
+            }
             savedDefinition = plan.definition();
             savedVariables = variables;
-            setStatus(text("Project saved · ", "已保存工程 · ") + projectName);
+            setStatus(finalized && activePreset != null
+                    ? text("Project saved · ", "已保存工程 · ") + projectName
+                            + text(" (synced preset: ", "（已同步参数存档：") + activePreset + text(")", "）")
+                    : text("Project saved · ", "已保存工程 · ") + projectName);
             return true;
         } catch (IOException e) {
             setStatus(text("Save failed — ", "保存失败 · ") + e.getMessage());

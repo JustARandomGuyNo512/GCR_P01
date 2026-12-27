@@ -44,6 +44,8 @@ final class RecoilPlanFiles {
             .create();
     private static final Path ASSETS = Path.of("src/main/resources/assets/gcr");
     private static final String PROJECT_FILE = "project.json";
+    private static final String PRESETS_DIR = "presets";
+    private static final String PRESET_EXTENSION = ".json";
     private static final String VARIABLE_POOL = "variablePool";
     private static final String LEGACY_FILE = "gcr-gpaf-demo.json";
     private static final Pattern INVALID_NAME = Pattern.compile(
@@ -88,6 +90,126 @@ final class RecoilPlanFiles {
 
     static void save(String name, Project project) throws IOException {
         write(projectFile(name, false), project, true);
+    }
+
+    static List<String> listPresets(String projectName) throws IOException {
+        Path dir = presetsDirectory(projectName, false);
+        if (Files.notExists(dir, NOFOLLOW_LINKS)) {
+            return List.of();
+        }
+        checkDirectory(dir);
+        try (var files = Files.list(dir)) {
+            return files
+                    .filter(path -> Files.isRegularFile(path, NOFOLLOW_LINKS))
+                    .map(path -> path.getFileName().toString())
+                    .filter(file -> file.endsWith(PRESET_EXTENSION))
+                    .map(file -> file.substring(0, file.length() - PRESET_EXTENSION.length()))
+                    .filter(RecoilPlanFiles::validName)
+                    .sorted(String.CASE_INSENSITIVE_ORDER.thenComparing(String::compareTo))
+                    .toList();
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
+    static boolean hasPreset(String projectName, String presetName) {
+        if (presetName == null || !validName(presetName)) {
+            return false;
+        }
+        try {
+            Path path = presetFile(projectName, presetName, false);
+            return Files.isRegularFile(path, NOFOLLOW_LINKS);
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    static RecoilParamPreset loadPreset(String projectName, String presetName) throws IOException {
+        Path path = presetFile(projectName, presetName, false);
+        try (var reader = Files.newBufferedReader(path)) {
+            RecoilParamPreset preset = GSON.fromJson(reader, RecoilParamPreset.class);
+            if (preset == null) {
+                throw new IOException(text("Empty preset file · ", "空的存档文件 · ") + presetName);
+            }
+            return preset;
+        } catch (RuntimeException e) {
+            throw new IOException(text("Could not load preset ", "无法载入参数存档 ") + presetName
+                    + " · " + RecoilText.diagnostic(e), e);
+        }
+    }
+
+    static void createPreset(String projectName, String presetName, RecoilParamPreset preset) throws IOException {
+        Path path = presetFile(projectName, presetName, true);
+        if (Files.exists(path, NOFOLLOW_LINKS)) {
+            throw new IOException(text("A preset with this name already exists · ", "已有同名参数存档 · ") + presetName);
+        }
+        try {
+            writeJson(path, GSON.toJsonTree(preset), false);
+        } catch (FileAlreadyExistsException e) {
+            throw new IOException(text("A preset with this name already exists · ", "已有同名参数存档 · ") + presetName, e);
+        }
+    }
+
+    static void savePreset(String projectName, String presetName, RecoilParamPreset preset) throws IOException {
+        Path path = presetFile(projectName, presetName, true);
+        writeJson(path, GSON.toJsonTree(preset), true);
+    }
+
+    static void renamePreset(String projectName, String oldName, String newName) throws IOException {
+        requireValidPresetName(newName);
+        Path source = presetFile(projectName, oldName, false);
+        if (oldName.equals(newName)) {
+            return;
+        }
+        Path target = source.resolveSibling(newName + PRESET_EXTENSION);
+        try {
+            if (oldName.equalsIgnoreCase(newName) && Files.exists(target, NOFOLLOW_LINKS)
+                    && target.toRealPath().equals(source.toRealPath())) {
+                Path temp = Files.createTempFile(source.getParent(), ".gpaf-preset-rename-", ".tmp");
+                Files.deleteIfExists(temp);
+                Files.move(source, temp);
+                Files.move(temp, target);
+            } else {
+                Files.move(source, target);
+            }
+        } catch (FileAlreadyExistsException e) {
+            throw new IOException(text("A preset with this name already exists · ", "已有同名参数存档 · ") + newName, e);
+        }
+    }
+
+    static void deletePreset(String projectName, String presetName) throws IOException {
+        Path path = presetFile(projectName, presetName, false);
+        Files.delete(path);
+    }
+
+    private static void requireValidPresetName(String name) throws IOException {
+        if (!validName(name)) {
+            throw new IOException(text("Enter a valid preset name", "请输入有效的参数存档名称"));
+        }
+    }
+
+    private static Path presetsDirectory(String projectName, boolean create) throws IOException {
+        Path projectDir = projectFile(projectName, false).getParent();
+        Path presets = projectDir.resolve(PRESETS_DIR);
+        if (create) {
+            Files.createDirectories(presets);
+        }
+        return presets;
+    }
+
+    private static Path presetFile(String projectName, String presetName, boolean create) throws IOException {
+        requireValidPresetName(presetName);
+        Path dir = presetsDirectory(projectName, create);
+        if (Files.exists(dir, NOFOLLOW_LINKS)) {
+            checkDirectory(dir);
+        } else if (!create) {
+            throw new IOException(text("Preset file unavailable · ", "参数存档文件不可用 · ") + presetName);
+        }
+        Path path = dir.resolve(presetName + PRESET_EXTENSION);
+        if (!create && !Files.isRegularFile(path, NOFOLLOW_LINKS)) {
+            throw new IOException(text("Preset file unavailable · ", "参数存档文件不可用 · ") + presetName);
+        }
+        return path;
     }
 
     static void rename(String name, String newName) throws IOException {
@@ -431,6 +553,10 @@ final class RecoilPlanFiles {
         if (!project.variables().equals(ProjectVariables.EMPTY)) {
             json.add(VARIABLE_POOL, GSON.toJsonTree(project.variables()));
         }
+        writeJson(path, json, replace);
+    }
+
+    private static void writeJson(Path path, Object json, boolean replace) throws IOException {
         Path temporary = Files.createTempFile(path.getParent(), "gcr-gpaf-", ".tmp");
         try {
             try (var writer = Files.newBufferedWriter(temporary)) {

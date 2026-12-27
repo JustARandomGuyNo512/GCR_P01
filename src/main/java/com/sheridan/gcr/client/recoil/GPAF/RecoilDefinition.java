@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Locale;
 
 public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
-                               List<Curve> cameraCurves, AliasScope globalAliases, boolean finalized) {
+                               List<Curve> cameraCurves, AliasScope globalAliases,
+                               boolean finalized, String activePreset) {
     public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
     public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
@@ -19,19 +20,25 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
                 .map(curve -> curve.cameraTarget() == null ? curve.withCameraTarget(CameraTarget.VIEW_SPEED) : curve)
                 .toList();
         globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
+        activePreset = !finalized || activePreset == null || activePreset.isBlank() ? null : activePreset;
+    }
+
+    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
+                            List<Curve> cameraCurves, AliasScope globalAliases, boolean finalized) {
+        this(version, pivots, curves, cameraCurves, globalAliases, finalized, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
                             List<Curve> cameraCurves, AliasScope globalAliases) {
-        this(version, pivots, curves, cameraCurves, globalAliases, false);
+        this(version, pivots, curves, cameraCurves, globalAliases, false, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
-        this(version, pivots, curves, List.of(), globalAliases, false);
+        this(version, pivots, curves, List.of(), globalAliases, false, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-        this(version, pivots, curves, List.of(), AliasScope.EMPTY, false);
+        this(version, pivots, curves, List.of(), AliasScope.EMPTY, false, null);
     }
 
     public enum Target { ROTATION, TRANSLATION }

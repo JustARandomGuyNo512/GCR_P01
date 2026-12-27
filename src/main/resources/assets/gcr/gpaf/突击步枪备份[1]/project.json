@@ -3744,7 +3744,7 @@
       "variableName": "adsProgress"
     }
   ],
-  "finalized": true,
+  "finalized": false,
   "variablePool": {
     "inline": [],
     "params": [],

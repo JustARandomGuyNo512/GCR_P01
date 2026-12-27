@@ -3749,12 +3749,12 @@
     "inline": [],
     "params": [],
     "data": {
-      "X1HZ": 3.5,
-      "X2HZ": 10.0,
       "randHeatInc": 0.15,
-      "randHeatDec": 0.1,
+      "X2HZ": 10.0,
+      "X1HZ": 3.5,
+      "Y2HZ": 10.0,
       "Y1HZ": 4.0,
-      "Y2HZ": 10.0
+      "randHeatDec": 0.1
     }
   }
 }
