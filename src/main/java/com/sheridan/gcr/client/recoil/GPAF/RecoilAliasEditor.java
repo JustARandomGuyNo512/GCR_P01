@@ -26,6 +26,7 @@ final class RecoilAliasEditor extends UIElement {
     private record Selection(String name, boolean inherited) {}
 
     private final boolean global;
+    private final boolean readOnly;
     private final AliasScope globals;
     private final VariableRegistry variables;
     private final Consumer<AliasScope> onChange;
@@ -35,9 +36,10 @@ final class RecoilAliasEditor extends UIElement {
     private final UIElement addForm = column();
     private final UIElement rows = column();
 
-    RecoilAliasEditor(boolean global, AliasScope scope, AliasScope globals, VariableRegistry variables,
+    RecoilAliasEditor(boolean global, boolean readOnly, AliasScope scope, AliasScope globals, VariableRegistry variables,
                       Consumer<AliasScope> onChange) {
         this.global = global;
+        this.readOnly = readOnly;
         this.scope = scope;
         this.globals = globals;
         this.variables = variables;
@@ -60,16 +62,18 @@ final class RecoilAliasEditor extends UIElement {
     }
 
     private void rebuild(AliasDefinition editing, boolean adding) {
-        boolean formOpen = editing != null || adding;
+        boolean formOpen = !readOnly && (editing != null || adding);
         addForm.clearAllChildren();
         rows.clearAllChildren();
-        if (adding) {
-            addForm.addChild(form(null));
-        } else {
-            var add = button(text("Add alias", "添加别名"), () -> rebuild(null, true));
-            add.layout(l -> l.widthPercent(100));
-            add.setActive(!formOpen);
-            addForm.addChild(add);
+        if (!readOnly) {
+            if (adding) {
+                addForm.addChild(form(null));
+            } else {
+                var add = button(text("Add alias", "添加别名"), () -> rebuild(null, true));
+                add.layout(l -> l.widthPercent(100));
+                add.setActive(!formOpen);
+                addForm.addChild(add);
+            }
         }
 
         for (AliasDefinition alias : scope.definitions()) {
@@ -117,7 +121,7 @@ final class RecoilAliasEditor extends UIElement {
         refresh.run();
         var refreshButton = button(text("Refresh", "刷新"), refresh);
         details.addChildren(label(source), label(text("Target · ", "目标 · ") + target), preview);
-        if (inherited) {
+        if (inherited || readOnly) {
             details.addChild(refreshButton);
         } else {
             details.addChildren(row().addChildren(button(text("Edit", "编辑"), () -> rebuild(alias, false)),

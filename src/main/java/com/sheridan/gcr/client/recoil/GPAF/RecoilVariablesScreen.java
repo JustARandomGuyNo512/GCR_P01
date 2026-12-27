@@ -40,6 +40,7 @@ final class RecoilVariablesScreen extends Screen {
     }
 
     private final Screen parent;
+    private final boolean finalized;
     private final Consumer<ProjectVariables> apply;
     private ProjectVariables variables;
     private VariableRegistry registry;
@@ -57,9 +58,10 @@ final class RecoilVariablesScreen extends Screen {
     private boolean livePreview;
     private int previewTicks;
 
-    RecoilVariablesScreen(Screen parent, ProjectVariables initial, Consumer<ProjectVariables> apply) {
+    RecoilVariablesScreen(Screen parent, ProjectVariables initial, boolean finalized, Consumer<ProjectVariables> apply) {
         super(Component.literal(text("GPAF Variables", "GPAF 变量池")));
         this.parent = parent;
+        this.finalized = finalized;
         this.apply = apply;
         variables = initial;
         registry = initial.registry();
@@ -146,8 +148,8 @@ final class RecoilVariablesScreen extends Screen {
         boolean editing = draft != null;
         namespaces.setActive(!editing);
         done.setActive(!editing);
-        add.setDisplay(canEdit());
-        add.setActive(!editing);
+        add.setDisplay(!finalized && canEdit());
+        add.setActive(!editing && !finalized);
         rows.clearAllChildren();
         details.clearAllChildren();
         form = null;
@@ -205,8 +207,12 @@ final class RecoilVariablesScreen extends Screen {
                         showSelection();
                     })));
         } else if (canEdit()) {
-            details.addChild(row().addChildren(button(text("Edit", "编辑"), () -> startEdit(definition)),
-                    button(text("Delete", "删除"), this::deleteVariable)));
+            if (finalized) {
+                details.addChild(row().addChildren(button(text("Edit value", "修改数值"), () -> startEdit(definition))));
+            } else {
+                details.addChild(row().addChildren(button(text("Edit", "编辑"), () -> startEdit(definition)),
+                        button(text("Delete", "删除"), this::deleteVariable)));
+            }
         }
     }
 
@@ -231,7 +237,7 @@ final class RecoilVariablesScreen extends Screen {
         var name = input(draft.name(), "");
         var value = input(draft.value(), "");
         var description = input(draft.description(), text("Optional", "可留空"));
-        if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
+        if (ProjectVariables.DATA_NAMESPACE.equals(namespace) || finalized) {
             name.setActive(false);
             description.setActive(false);
         }
@@ -253,16 +259,20 @@ final class RecoilVariablesScreen extends Screen {
                 showSelection();
                 return;
             }
-            String name = draft.name().strip();
+            VariableDefinition existing = draft.existing();
+            if (finalized && existing == null) {
+                throw new IllegalArgumentException(text("Cannot add new variables after finalizing.", "定稿后不可添加新变量。"));
+            }
+            String name = finalized ? existing.name() : draft.name().strip();
             if (name.isEmpty()) {
                 throw new IllegalArgumentException(text("Enter a variable name.", "请输入变量名称。"));
             }
             Source source = isParam() ? Source.PARAM : Source.INLINE;
-            VariableDefinition existing = draft.existing();
             Double minimum = existing == null ? null : existing.minValue();
             Double maximum = existing == null ? null : existing.maxValue();
             String oldName = existing == null ? null : existing.name();
-            var definition = new VariableDefinition(name, draft.description().strip(), number(draft.value()),
+            String description = finalized ? existing.description() : draft.description().strip();
+            var definition = new VariableDefinition(name, description, number(draft.value()),
                     minimum, maximum, source);
             updateVariables(variables.withVariable(namespace, oldName, definition));
             selected = name;
@@ -273,6 +283,9 @@ final class RecoilVariablesScreen extends Screen {
     }
 
     private void deleteVariable() {
+        if (finalized) {
+            return;
+        }
         updateVariables(variables.withoutVariable(namespace, selected));
         selected = firstVariable();
         showSelection();

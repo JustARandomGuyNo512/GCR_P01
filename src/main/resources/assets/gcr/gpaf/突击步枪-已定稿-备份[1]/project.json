@@ -1044,8 +1044,8 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads)",
-          "timeScale": "1"
+          "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads*0.85)",
+          "timeScale": "1-ads*0.5"
         }
       }
     },
@@ -2402,7 +2402,7 @@
         "ballisticGain": 0.0,
         "coefficients": {
           "amplitude": "(-noisey1*0.4 + \n-noisey2*0.5) *\n(1- ads * 0.8)",
-          "timeScale": "1"
+          "timeScale": "1 - ads*0.5"
         }
       },
       "ty": {
@@ -2442,7 +2442,7 @@
         "ballisticGain": 0.0,
         "coefficients": {
           "amplitude": "(-noisex1*0.7 +\n-noisex2*0.4) *\n(1 - ads * 0.8)",
-          "timeScale": "1"
+          "timeScale": "1 - ads*0.5"
         }
       },
       "tz": {
@@ -3744,16 +3744,17 @@
       "variableName": "adsProgress"
     }
   ],
+  "finalized": true,
   "variablePool": {
     "inline": [],
     "params": [],
     "data": {
-      "randHeatDec": 0.1,
-      "Y1HZ": 4.0,
-      "Y2HZ": 10.0,
       "X1HZ": 3.5,
       "X2HZ": 10.0,
-      "randHeatInc": 0.15
+      "randHeatInc": 0.15,
+      "randHeatDec": 0.1,
+      "Y1HZ": 4.0,
+      "Y2HZ": 10.0
     }
   }
 }

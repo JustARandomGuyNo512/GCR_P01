@@ -70,10 +70,13 @@ final class RecoilEditorScreen extends Screen {
     private ProjectVariables variables;
     private ProjectVariables savedVariables;
     private AliasScope globalAliases;
+    private boolean finalized;
     private final ArrayDeque<EditState> undoHistory = new ArrayDeque<>();
     private UIElement editingTextField;
     private long undoCount;
     private Button undoButton;
+    private Button addCurveButton;
+    private Button deleteCurveButton;
     private RecoilCurveGraph graph;
     private UIElement inspector;
     private Label status;
@@ -113,6 +116,7 @@ final class RecoilEditorScreen extends Screen {
         project.plan().definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
         pivotIndex = pivots.isEmpty() ? -1 : 0;
         globalAliases = project.plan().definition().globalAliases();
+        finalized = project.plan().definition().finalized();
         savedDefinition = definition();
         variables = project.variables();
         savedVariables = variables;
@@ -186,11 +190,17 @@ final class RecoilEditorScreen extends Screen {
         UIElement root = new UIElement().layout(l -> l.widthPercent(100).heightPercent(100)
                 .paddingAll(7).gapAll(5));
         UIElement actions = row().layout(l -> l.flex(1).minWidth(0).flexWrap(FlexWrap.WRAP));
+        var finalizeButton = button(finalized ? text("Unfinalize", "撤销定稿") : text("Finalize plan", "定稿方案"),
+                this::confirmFinalize);
+        if (finalized) {
+            finalizeButton.setText(Component.literal(text("Unfinalize", "撤销定稿")).withColor(0xFFFFD080));
+        }
         actions.addChildren(button(text("Test", "测试"), this::startTest),
                 button(text("Apply", "应用"), this::applyToWeapon),
                 button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Variables", "变量池"), this::openVariables),
                 button(optionLabel(Panel.GlobalAliases), () -> selectPanel(Panel.GlobalAliases)),
+                finalizeButton,
                 button(text("Save", "保存"), this::save),
                 button(text("Projects", "工程列表"), this::onClose));
         modeSelector = option(EditMode.values(), editMode, this::selectEditMode)
@@ -218,8 +228,11 @@ final class RecoilEditorScreen extends Screen {
                         "Resets pan and zoom to show the nodes of all visible axes.",
                         "调整到最佳显示比例。"))));
         fit.layout(l -> l.flexShrink(0));
-        controls.addChildren(curveSelector, button(text("+ Curve", "添加曲线"), this::addCurve),
-                button(text("Delete curve", "删除曲线"), this::deleteCurve));
+        addCurveButton = button(text("+ Curve", "添加曲线"), this::addCurve);
+        deleteCurveButton = button(text("Delete curve", "删除曲线"), this::deleteCurve);
+        addCurveButton.setActive(!finalized);
+        deleteCurveButton.setActive(!finalized && !curves().isEmpty());
+        controls.addChildren(curveSelector, addCurveButton, deleteCurveButton);
         UIElement axisVisibility = row().layout(l -> l.flex(1).minWidth(0).flexWrap(FlexWrap.WRAP));
         for (Axis component : AXES) {
             var visibility = axisToggle(component, isAxisVisible(component));
@@ -264,10 +277,48 @@ final class RecoilEditorScreen extends Screen {
     private void openVariables() {
         finishDrag();
         EditState before = snapshot();
-        minecraft.setScreen(new RecoilVariablesScreen(this, variables, updated -> {
+        minecraft.setScreen(new RecoilVariablesScreen(this, variables, finalized, updated -> {
             variables = updated;
             remember(before, null);
         }));
+    }
+
+    private void confirmFinalize() {
+        finishDrag();
+        if (!finalized) {
+            minecraft.setScreen(new ConfirmScreen(confirmed -> {
+                if (confirmed) {
+                    finalized = true;
+                    undoHistory.clear();
+                    message = text("Plan finalized (structure locked)", "方案已定稿（结构已锁定，仅可调整曲线与变量数值）");
+                }
+                minecraft.setScreen(this);
+            }, Component.literal(text("Finalize this recoil plan?", "确认定稿方案？")),
+                    Component.literal(text(
+                            "Finalizing locks the plan structure: you can no longer add/delete curves, toggle axis output, "
+                                    + "add/delete/rename variables or aliases, or edit coefficient formulas, pivots/weights, "
+                                    + "curve event policy, order, or output target.\n"
+                                    + "You can still adjust existing axis curves (add/delete/move nodes) and change values of declared variables.",
+                            "定稿后将锁定方案结构：不可添加/删除曲线，不可开关已有曲线的轴输出，不可添加/删除/重命名变量和别名，"
+                                    + "不可修改系数计算公式、枢轴及其权重、曲线事件策略、执行顺序与输出目标。\n"
+                                    + "仍可调整已有各轴曲线（增删/移动节点）以及修改已声明变量的数值。")),
+                    Component.literal(text("Finalize", "确认定稿")),
+                    CommonComponents.GUI_CANCEL));
+        } else {
+            minecraft.setScreen(new ConfirmScreen(confirmed -> {
+                if (confirmed) {
+                    finalized = false;
+                    undoHistory.clear();
+                    message = text("Finalization revoked (full editing unlocked)", "已撤销定稿（已恢复完整编辑）");
+                }
+                minecraft.setScreen(this);
+            }, Component.literal(text("Unfinalize this recoil plan?", "确认撤销定稿？")),
+                    Component.literal(text(
+                            "Revoking finalization unlocks structural edits. Existing numeric config saves based on this plan may fail to load.",
+                            "撤销定稿将解除结构锁定，修改结构后已有的数值配置存档可能加载错误。")),
+                    Component.literal(text("Unfinalize", "确认撤销定稿")),
+                    CommonComponents.GUI_CANCEL));
+        }
     }
 
     private UIElement curveTools() {
@@ -309,7 +360,7 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         if (panel == Panel.GlobalAliases) {
-            inspector.addChild(new RecoilAliasEditor(true, globalAliases, globalAliases, variables.registry(),
+            inspector.addChild(new RecoilAliasEditor(true, finalized, globalAliases, globalAliases, variables.registry(),
                     aliases -> globalAliases = aliases));
             return;
         }
@@ -319,7 +370,7 @@ final class RecoilEditorScreen extends Screen {
         }
         CurveDraft curve = draft();
         if (panel == Panel.LocalAliases) {
-            inspector.addChild(new RecoilAliasEditor(false, curve.aliases(), globalAliases, variables.registry(),
+            inspector.addChild(new RecoilAliasEditor(false, finalized, curve.aliases(), globalAliases, variables.registry(),
                     aliases -> curve.aliases = aliases));
             return;
         }
@@ -375,13 +426,26 @@ final class RecoilEditorScreen extends Screen {
             case Curve -> {
                 var output = new Toggle().setText(Component.literal(text("Enable axis output", "启用轴输出")))
                         .setOn(track.enabled, false);
-                output.setOnToggleChanged(on -> track.enabled = on);
+                output.setOnToggleChanged(on -> {
+                    if (!finalized) {
+                        track.enabled = on;
+                    }
+                });
+                output.setActive(!finalized);
                 output.layout(l -> l.height(17));
                 inspector.addChild(output);
-                var name = new TextField().setText(curve.id(), false).setTextResponder(value -> curve.id = value);
+                var name = new TextField().setText(curve.id(), false).setTextResponder(value -> {
+                    if (!finalized) {
+                        curve.id = value;
+                    }
+                });
+                name.setActive(!finalized);
                 property(text("ID", "标识"), name);
                 if (editMode == EditMode.CAMERA) {
-                    property(text("Output target", "输出目标"), option(CameraTarget.values(), curve.cameraTarget(), target -> {
+                    var targetSelector = option(CameraTarget.values(), curve.cameraTarget(), target -> {
+                        if (finalized) {
+                            return;
+                        }
                         curve.cameraTarget = target;
                         refreshVisibilityToggles();
                         if (!isAxisEditable(axis)) {
@@ -389,13 +453,26 @@ final class RecoilEditorScreen extends Screen {
                         }
                         graph.fit();
                         rebuildInspector();
-                    }));
+                    });
+                    targetSelector.setActive(!finalized);
+                    property(text("Output target", "输出目标"), targetSelector);
                 } else if (axis.target() == Target.ROTATION) {
                     buildPivotWeights(track);
                 }
-                number(text("Order", "执行顺序"), track.order, -10000, 10000, value -> track.order = Math.round(value));
+                var orderField = number(text("Order", "执行顺序"), track.order, -10000, 10000, value -> {
+                    if (!finalized) {
+                        track.order = Math.round(value);
+                    }
+                });
+                orderField.setActive(!finalized);
                 property(text("Default", "默认插值"), option(Interpolation.values(), track.interpolation(), v -> track.interpolation = v));
-                property(text("Policy", "事件策略"), option(EventPolicy.values(), track.policy, v -> track.policy = v));
+                var policySelector = option(EventPolicy.values(), track.policy, v -> {
+                    if (!finalized) {
+                        track.policy = v;
+                    }
+                });
+                policySelector.setActive(!finalized);
+                property(text("Policy", "事件策略"), policySelector);
                 number(text("Decay / s", "衰减 / 秒"), track.decay, 0f, 120f, value -> track.decay = value);
                 property(text("Time map", "时间映射"), option(TimeMapping.values(), track.mapping, v -> {
                     track.mapping = v;
@@ -445,13 +522,17 @@ final class RecoilEditorScreen extends Screen {
             var choices = new ArrayList<>(available);
             choices.addFirst(weight.pivotId());
             var pivotChoice = selector(choices, weight.pivotId(), id -> {
+                if (finalized) {
+                    return;
+                }
                 weights.set(index, new PivotWeight(id, weights.get(index).coefficient()));
                 rebuildInspector();
             }).setCandidateUIProvider(id -> label(pivotLabel(id))
                     .textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.HOVER_ROLL)));
             pivotChoice.layout(l -> l.flex(1).height(17).minWidth(0));
+            pivotChoice.setActive(!finalized);
             var pivotRow = row().addChild(pivotChoice);
-            if (weights.size() > 1) {
+            if (!finalized && weights.size() > 1) {
                 pivotRow.addChild(button("×", () -> {
                     weights.remove(index);
                     rebuildInspector();
@@ -462,33 +543,40 @@ final class RecoilEditorScreen extends Screen {
             var coefficient = new TextField().setTextValidator(RecoilEditorScreen::isFiniteNumber)
                     .setCharValidator(c -> Character.isDigit(c) || ".+-eE".indexOf(c) >= 0)
                     .setText(Float.toString(weight.coefficient()), false)
-                    .setTextResponder(value -> weights.set(index,
-                            new PivotWeight(weights.get(index).pivotId(), Float.parseFloat(value))));
+                    .setTextResponder(value -> {
+                        if (!finalized) {
+                            weights.set(index,
+                                    new PivotWeight(weights.get(index).pivotId(), Float.parseFloat(value)));
+                        }
+                    });
+            coefficient.setActive(!finalized);
             coefficients.add(coefficient);
             property(text("Coefficient", "系数"), coefficient);
         }
 
-        if (weights.size() < RecoilPlan.MAX_PIVOTS_PER_AXIS && !available.isEmpty()) {
+        if (!finalized && weights.size() < RecoilPlan.MAX_PIVOTS_PER_AXIS && !available.isEmpty()) {
             inspector.addChild(button(text("+ Pivot", "添加枢轴"), () -> {
                 weights.add(new PivotWeight(available.getFirst(), 1f));
                 rebuildInspector();
             }));
         }
-        inspector.addChild(button(text("Normalize", "归一化"), () -> {
-            if (coefficients.stream().anyMatch(TextField::isError)) {
-                setStatus(text("Enter valid pivot coefficients first", "请先输入有效的枢轴系数"));
-                return;
-            }
-            if (!RecoilPlan.normalizePivotWeights(weights)) {
-                setStatus(text("All pivot coefficients are zero", "枢轴系数全为零，无法归一化"));
-                return;
-            }
-            for (int i = 0; i < weights.size(); i++) {
-                coefficients.get(i).setText(Float.toString(weights.get(i).coefficient()), false);
-            }
-            setStatus(text("Pivot coefficients normalized", "已归一化枢轴系数"));
-        }).style(s -> s.tooltips(Component.literal(text("Divide each coefficient by the sum of their absolute values.",
-                "将各系数除以绝对值之和，保留正负号。")))));
+        if (!finalized) {
+            inspector.addChild(button(text("Normalize", "归一化"), () -> {
+                if (coefficients.stream().anyMatch(TextField::isError)) {
+                    setStatus(text("Enter valid pivot coefficients first", "请先输入有效的枢轴系数"));
+                    return;
+                }
+                if (!RecoilPlan.normalizePivotWeights(weights)) {
+                    setStatus(text("All pivot coefficients are zero", "枢轴系数全为零，无法归一化"));
+                    return;
+                }
+                for (int i = 0; i < weights.size(); i++) {
+                    coefficients.get(i).setText(Float.toString(weights.get(i).coefficient()), false);
+                }
+                setStatus(text("Pivot coefficients normalized", "已归一化枢轴系数"));
+            }).style(s -> s.tooltips(Component.literal(text("Divide each coefficient by the sum of their absolute values.",
+                    "将各系数除以绝对值之和，保留正负号。")))));
+        }
     }
 
     private static boolean isFiniteNumber(String value) {
@@ -500,8 +588,11 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void buildPivotInspector() {
-        inspector.addChild(row().addChildren(button(text("+ Pivot", "添加枢轴"), this::addPivot),
-                button(text("Delete pivot", "删除枢轴"), this::deletePivot)));
+        var addPivotButton = button(text("+ Pivot", "添加枢轴"), this::addPivot);
+        var deletePivotButton = button(text("Delete pivot", "删除枢轴"), this::deletePivot);
+        addPivotButton.setActive(!finalized);
+        deletePivotButton.setActive(!finalized && pivotIndex >= 0);
+        inspector.addChild(row().addChildren(addPivotButton, deletePivotButton));
         if (pivots.isEmpty()) {
             inspector.addChild(label(text("Model origin is available on each curve", "曲线可直接选择模型原点")));
             return;
@@ -515,23 +606,38 @@ final class RecoilEditorScreen extends Screen {
         menu.layout(l -> l.widthPercent(100).height(17));
         inspector.addChild(menu);
         PivotDraft pivot = pivots.get(pivotIndex);
-        property(text("Name", "名称"), new TextField().setText(pivot.name, false).setTextResponder(name -> {
+        var pivotName = new TextField().setText(pivot.name, false).setTextResponder(name -> {
+            if (finalized) {
+                return;
+            }
             pivot.name = name.trim();
             menu.setCandidateUIProvider(index -> label(index == null || index >= pivots.size()
                     ? "" : pivots.get(index).label()));
-        }));
-        property(text("Pivot type", "枢轴类型"), option(PivotType.values(), pivot.type, type -> {
+        });
+        pivotName.setActive(!finalized);
+        property(text("Name", "名称"), pivotName);
+        var pivotType = option(PivotType.values(), pivot.type, type -> {
+            if (finalized) {
+                return;
+            }
             pivot.type = type;
             rebuildInspector();
-        }));
+        });
+        pivotType.setActive(!finalized);
+        property(text("Pivot type", "枢轴类型"), pivotType);
         if (pivot.type == PivotType.BONE) {
             buildBonePicker(pivot);
         }
         inspector.addChild(label(text("Model-space offset", "模型坐标偏移")));
         for (int i = 0; i < 3; i++) {
             int component = i;
-            number("XYZ".substring(i, i + 1), pivot.offset.component(i), -10f, 10f,
-                    v -> pivot.offset = pivot.offset.withComponent(component, v));
+            var offsetField = number("XYZ".substring(i, i + 1), pivot.offset.component(i), -10f, 10f,
+                    v -> {
+                        if (!finalized) {
+                            pivot.offset = pivot.offset.withComponent(component, v);
+                        }
+                    });
+            offsetField.setActive(!finalized);
         }
     }
 
@@ -540,8 +646,13 @@ final class RecoilEditorScreen extends Screen {
         var names = RecoilPivots.boneNames(RecoilPivots.heldModel());
         var search = new TextField();
         search.layout(l -> l.widthPercent(100).height(17));
+        search.setActive(!finalized);
         if (names.isEmpty()) {
-            search.setText(pivot.boneName, false).setTextResponder(name -> pivot.boneName = name.trim());
+            search.setText(pivot.boneName, false).setTextResponder(name -> {
+                if (!finalized) {
+                    pivot.boneName = name.trim();
+                }
+            });
             inspector.addChildren(search, label(text("Hold a gun to search its bones", "手持武器可搜索其骨骼"))
                     .textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP)));
             return;
@@ -595,6 +706,9 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void addPivot() {
+        if (finalized) {
+            return;
+        }
         if (pivots.size() >= RecoilPlan.MAX_PIVOTS) {
             setStatus(text("Pivot limit reached", "枢轴数已达上限"));
             return;
@@ -611,7 +725,7 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void deletePivot() {
-        if (pivotIndex < 0) {
+        if (finalized || pivotIndex < 0) {
             return;
         }
         PivotDraft pivot = pivots.get(pivotIndex);
@@ -631,6 +745,9 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void addCurve() {
+        if (finalized) {
+            return;
+        }
         List<CurveDraft> current = curves();
         if (current.size() >= RecoilPlan.MAX_CURVES) {
             setStatus(text("Curve limit reached", "曲线数已达上限"));
@@ -676,6 +793,9 @@ final class RecoilEditorScreen extends Screen {
     }
 
     private void deleteCurve() {
+        if (finalized) {
+            return;
+        }
         List<CurveDraft> current = curves();
         if (current.isEmpty()) {
             return;
@@ -747,6 +867,12 @@ final class RecoilEditorScreen extends Screen {
         curveSelector.setCandidates(java.util.stream.IntStream.range(0, current.size()).boxed().toList());
         int index = curveIndex();
         curveSelector.setSelected(index < 0 ? null : index, false);
+        if (addCurveButton != null) {
+            addCurveButton.setActive(!finalized);
+        }
+        if (deleteCurveButton != null) {
+            deleteCurveButton.setActive(!finalized && !current.isEmpty());
+        }
     }
 
     private void selectCurve(Integer index) {
@@ -1249,7 +1375,7 @@ final class RecoilEditorScreen extends Screen {
         return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
                 curveGroups.get(EditMode.GUN).stream().map(CurveDraft::definition).toList(),
                 curveGroups.get(EditMode.CAMERA).stream().map(CurveDraft::definition).toList(),
-                globalAliases);
+                globalAliases, finalized);
     }
 
     private RecoilPlan compile() {
@@ -1335,6 +1461,7 @@ final class RecoilEditorScreen extends Screen {
         field.setLines(Objects.toString(source, "").split("\\R", -1), false);
         field.layout(l -> l.widthPercent(100).height(19));
         field.textAreaStyle(s -> s.placeholder(Component.literal(text("Legacy gain", "旧版增益"))));
+        field.setActive(!finalized);
         var preview = label("");
         preview.textStyle(s -> s.adaptiveWidth(false).adaptiveHeight(true).textWrap(TextWrap.WRAP));
         Runnable refresh = () -> {
@@ -1352,6 +1479,9 @@ final class RecoilEditorScreen extends Screen {
             }
         };
         field.setLinesResponder(lines -> {
+            if (finalized) {
+                return;
+            }
             String expression = String.join("\n", lines);
             edit.accept(source == null && expression.isEmpty() ? null : expression);
             refresh.run();

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
-                               List<Curve> cameraCurves, AliasScope globalAliases) {
+                               List<Curve> cameraCurves, AliasScope globalAliases, boolean finalized) {
     public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
     public static final PivotWeight ORIGIN_WEIGHT = new PivotWeight(ORIGIN.id(), 1f);
@@ -21,12 +21,17 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
         globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
     }
 
+    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
+                            List<Curve> cameraCurves, AliasScope globalAliases) {
+        this(version, pivots, curves, cameraCurves, globalAliases, false);
+    }
+
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
-        this(version, pivots, curves, List.of(), globalAliases);
+        this(version, pivots, curves, List.of(), globalAliases, false);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-        this(version, pivots, curves, List.of(), AliasScope.EMPTY);
+        this(version, pivots, curves, List.of(), AliasScope.EMPTY, false);
     }
 
     public enum Target { ROTATION, TRANSLATION }
