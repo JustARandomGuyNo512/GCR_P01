@@ -2,6 +2,9 @@ package com.sheridan.gcr.client.recoil.GPAF.export;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -62,19 +65,49 @@ public final class ExportedRecoilData {
         this.data = copyDoubleMap(data);
     }
 
+    public static ExportedRecoilData load(JsonObject json) throws IOException {
+        if (json == null) {
+            throw new IOException("Empty recoil preset JSON");
+        }
+        try {
+            ExportedRecoilData loaded = GSON.fromJson(json, ExportedRecoilData.class);
+            if (loaded == null) {
+                throw new IOException("Empty recoil preset JSON");
+            }
+            if (loaded.version != VERSION) {
+                throw new IOException("Unsupported recoil preset version: " + loaded.version);
+            }
+            return new ExportedRecoilData(
+                    loaded.version, loaded.name, loaded.gun, loaded.camera, loaded.params, loaded.data);
+        } catch (RuntimeException e) {
+            throw new IOException("Failed to parse recoil preset JSON: " + e.getMessage(), e);
+        }
+    }
+
+    public static ExportedRecoilData load(String json) throws IOException {
+        if (json == null || json.isBlank()) {
+            throw new IOException("Empty recoil preset JSON string");
+        }
+        try {
+            JsonElement element = JsonParser.parseString(json);
+            if (!element.isJsonObject()) {
+                throw new IOException("Recoil preset JSON must be an object");
+            }
+            return load(element.getAsJsonObject());
+        } catch (RuntimeException e) {
+            throw new IOException("Failed to parse recoil preset JSON string: " + e.getMessage(), e);
+        }
+    }
+
     public static ExportedRecoilData load(ResourceLocation location) throws IOException {
         Resource resource = Minecraft.getInstance().getResourceManager().getResource(location)
                 .orElseThrow(() -> new IOException("Recoil preset resource not found: " + location));
         try (Reader reader = resource.openAsReader()) {
-            ExportedRecoilData loaded = GSON.fromJson(reader, ExportedRecoilData.class);
-            if (loaded == null) {
-                throw new IOException("Empty recoil preset resource: " + location);
+            JsonElement element = JsonParser.parseReader(reader);
+            if (!element.isJsonObject()) {
+                throw new IOException("Recoil preset resource must be a JSON object: " + location);
             }
-            if (loaded.version != VERSION) {
-                throw new IOException("Unsupported recoil preset version " + loaded.version + " in " + location);
-            }
-            return new ExportedRecoilData(
-                    loaded.version, loaded.name, loaded.gun, loaded.camera, loaded.params, loaded.data);
+            return load(element.getAsJsonObject());
         } catch (RuntimeException e) {
             throw new IOException("Failed to parse recoil preset " + location + ": " + e.getMessage(), e);
         }
