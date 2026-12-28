@@ -1,0 +1,155 @@
+package com.sheridan.gcr.client.recoil.v1;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.sheridan.gcr.client.model.modular.IGunModel;
+import com.sheridan.gcr.client.recoil.IRecoilCameraHandler;
+import com.sheridan.gcr.client.recoil.GPAF.export.ExportedAxis;
+import com.sheridan.gcr.client.recoil.GPAF.export.ExportedEvent;
+import com.sheridan.gcr.client.recoil.GPAF.export.ExportedPivotHelper;
+import com.sheridan.gcr.client.recoil.GPAF.export.ExportedRecoilData;
+import com.sheridan.gcr.modularSys.modules.guns.IGun;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
+import org.joml.Vector2f;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+@OnlyIn(Dist.CLIENT)
+public class V1RecoilCameraHandler implements IRecoilCameraHandler {
+    private final IRecoilCameraHandler previous;
+    private final Vector2f trans = new Vector2f();
+    private volatile boolean clearPending;
+    private final Quaternionf renderRotation = new Quaternionf();
+    private final Map<ExportedAxis, List<ExportedEvent>> events = new ConcurrentHashMap<>();
+    private volatile ExportedRecoilData data = ExportedRecoilData.EMPTY;
+
+    // Camera axes in execution order
+    private final ExportedAxis rx1 = new ExportedAxis("view_rand_slow.rx", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis ry2 = new ExportedAxis("view_rand_slow.ry", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis rx3 = new ExportedAxis("view_rand_fast.rx", ExportedAxis.EventPolicy.SINGLE);
+    private final ExportedAxis ry4 = new ExportedAxis("view_rand_fast.ry", ExportedAxis.EventPolicy.SINGLE);
+    private final ExportedAxis rx5 = new ExportedAxis("view_up.rx", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis tz6 = new ExportedAxis("cam_shake.tz", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis rx7 = new ExportedAxis("cam_shake.rx", ExportedAxis.EventPolicy.SINGLE);
+    private final ExportedAxis ry8 = new ExportedAxis("cam_shake.ry", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis rz9 = new ExportedAxis("cam_shake.rz", ExportedAxis.EventPolicy.QUEUE);
+    private final ExportedAxis[] allAxes = {
+        rx1, ry2, rx3, ry4, rx5, tz6, rx7, ry8,
+        rz9
+    };
+
+    public V1RecoilCameraHandler(IRecoilCameraHandler previous) {
+        this.previous = previous;
+        for (ExportedAxis axis : allAxes) {
+            events.put(axis, List.of());
+        }
+    }
+
+    public IRecoilCameraHandler getPrevious() {
+        return previous;
+    }
+
+    public void applyData(ExportedRecoilData nextData) {
+        if (nextData == null) {
+            return;
+        }
+        this.data = nextData;
+        nextData.applyCameraAxes(allAxes);
+    }
+
+    public void onShoot(long now, double interval) {
+        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandX1();
+        double ads = com.sheridan.gcr.Client.getAimingProgress();
+        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandY1();
+        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandX2();
+        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandY2();
+        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.recoilRandHeat();
+        double rand2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand2();
+        double rand1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand1();
+        double rand3 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand3();
+
+        rx1.dispatch(events, rx1.createEvent(now, interval, 1, noisex1 * (0.2 + ads * 0.25)));
+        ry2.dispatch(events, ry2.createEvent(now, interval, 1, noisey1 * (0.1 + ads * 0.15)));
+        rx3.dispatch(events, rx3.createEvent(now, interval, 1, noisex2 * 0.3));
+        ry4.dispatch(events, ry4.createEvent(now, interval, 1, noisey2 * (0.15 + ads * 0.2)));
+        rx5.dispatch(events, rx5.createEvent(now, interval, 1, 0.25 + Math.max(ads, r_heat1) * 0.5 + ads * 0.35));
+        tz6.dispatch(events, tz6.createEvent(now, interval, 1, ads * ads));
+        rx7.dispatch(events, rx7.createEvent(now, interval, 1, rand2 - 0.5));
+        ry8.dispatch(events, ry8.createEvent(now, interval, 1, rand1 - 0.5 + rand3 - 0.5));
+        rz9.dispatch(events, rz9.createEvent(now, interval, 1, 0.5 + rand2 - 0.25 + rand3 - 0.25));
+    }
+
+    public void onGunEquip() {
+        for (ExportedAxis axis : allAxes) {
+            events.put(axis, List.of());
+        }
+        clearPending = true;
+    }
+
+    @Override
+    public void update(float deltaTicks) {
+        if (clearPending) {
+            clearPending = false;
+            trans.zero();
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            trans.zero();
+            return;
+        }
+        long now = System.nanoTime();
+        float speedX = rx1.calc(now, events) + rx3.calc(now, events) + rx5.calc(now, events);
+        float speedY = ry2.calc(now, events) + ry4.calc(now, events);
+        float sampledTransX = 0f;
+        float sampledTransY = 0f;
+        float deltaPitch = -speedX - (sampledTransX - trans.x);
+        float deltaYaw = -speedY - (sampledTransY - trans.y);
+        trans.set(sampledTransX, sampledTransY);
+        if (Float.isFinite(deltaPitch) && deltaPitch != 0f) {
+            player.setXRot(Math.clamp(player.getXRot() + deltaPitch, -90f, 90f));
+        }
+        if (Float.isFinite(deltaYaw) && deltaYaw != 0f) {
+            player.setYRot(player.getYRot() + deltaYaw);
+        }
+    }
+
+    @Override
+    public void clear() {
+        clearPending = true;
+    }
+
+    @Override
+    public void onBobbingView(PoseStack poseStack, float partialTicks, IGun gun) {
+        if (Minecraft.getInstance().player == null) {
+            return;
+        }
+        long now = System.nanoTime();
+
+        // Order 40: TRANSLATION
+        float g0z = tz6.calc(now, events);
+        if (g0z != 0f) {
+            poseStack.translate(0f, 0f, g0z);
+        }
+
+        // Order 40: ROTATION
+        float g1x = rx7.calc(now, events);
+        float g1y = ry8.calc(now, events);
+        float g1z = rz9.calc(now, events);
+        if (g1x != 0f || g1y != 0f || g1z != 0f) {
+            poseStack.mulPose(renderRotation.rotationXYZ(ExportedPivotHelper.radians(g1x), ExportedPivotHelper.radians(g1y), ExportedPivotHelper.radians(g1z)));
+        }
+    }
+
+    @Override
+    public float getUp() {
+        return 0f;
+    }
+
+    @Override
+    public void applyGunModelTransform(PoseStack poseStack, boolean aiming, float particleTicks, float recoilHeatRes, IGunModel model) {}
+}

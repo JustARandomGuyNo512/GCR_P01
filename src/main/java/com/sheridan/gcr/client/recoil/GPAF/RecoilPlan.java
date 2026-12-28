@@ -1,6 +1,7 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
@@ -26,7 +27,8 @@ public final class RecoilPlan {
 
     public record WeightedPivot(Pivot pivot, float coefficient) {}
     public record Group(int order, Target target, List<WeightedPivot> pivots, List<Integer> axisIndices) {}
-    record Channel(Axis axis, AxisCurve track, NumericExpression amplitude, NumericExpression timeScale) {}
+    public record Channel(String curveId, AliasScope localAliases, Axis axis, AxisCurve track,
+                          NumericExpression amplitude, NumericExpression timeScale) {}
 
     private final RecoilDefinition definition;
     private final VariableRegistry variables;
@@ -64,20 +66,24 @@ public final class RecoilPlan {
         return cameraGroups;
     }
 
-    List<Integer> cameraSpeedChannels() {
+    public List<Integer> cameraSpeedChannels() {
         return cameraSpeedChannels;
     }
 
-    List<Integer> cameraTransformChannels() {
+    public List<Integer> cameraTransformChannels() {
         return cameraTransformChannels;
     }
 
-    List<Channel> channels() {
+    public List<Channel> channels() {
         return channels;
     }
 
-    boolean isCameraChannel(int index) {
+    public boolean isCameraChannel(int index) {
         return index >= gunChannelCount;
+    }
+
+    public VariableRegistry variables() {
+        return variables;
     }
 
     RecoilVariableProviders.ShotConfig shotConfig() {
@@ -116,7 +122,7 @@ public final class RecoilPlan {
         var ids = new HashSet<String>();
         var channels = new ArrayList<Channel>();
         var byOrder = new TreeMap<Integer, List<Group>>();
-        for (Curve<AxisCurve> curve : curves) {
+        for (RecoilDefinition.Curve curve : curves) {
             validateId(curve);
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
@@ -140,7 +146,7 @@ public final class RecoilPlan {
                     groups.add(new Group(track.order(), axis.target(), weights, new ArrayList<>()));
                 }
                 groups.getLast().axisIndices().add(channels.size());
-                channels.add(new Channel(axis, track, amplitude, timeScale));
+                channels.add(new Channel(curve.id(), curve.aliases(), axis, track, amplitude, timeScale));
             }
         }
         int gunChannelCount = channels.size();
@@ -174,7 +180,7 @@ public final class RecoilPlan {
                     continue;
                 }
                 int channelIndex = channels.size();
-                channels.add(new Channel(axis, track, amplitude, timeScale));
+                channels.add(new Channel(curve.id(), curve.aliases(), axis, track, amplitude, timeScale));
                 switch (target) {
                     case VIEW_SPEED -> cameraSpeedChannels.add(channelIndex);
                     case VIEW_TRANSFORM -> cameraTransformChannels.add(channelIndex);

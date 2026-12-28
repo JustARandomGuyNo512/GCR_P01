@@ -79,6 +79,23 @@ final class RecoilPlanFiles {
         return read(projectFile(name, false));
     }
 
+    static boolean isFinalized(String name) {
+        try {
+            Path path = projectFile(name, false);
+            try (var reader = Files.newBufferedReader(path)) {
+                JsonObject json = GSON.fromJson(reader, JsonObject.class);
+                return json != null && json.has("finalized") && json.get("finalized").getAsBoolean();
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    static Path exportDirectory(String projectName) throws IOException {
+        requireValidName(projectName);
+        return FMLPaths.GAMEDIR.get().toAbsolutePath().resolve("gpaf_export").resolve(projectName);
+    }
+
     static void create(String name, Project project) throws IOException {
         Path path = projectFile(name, true);
         try {
