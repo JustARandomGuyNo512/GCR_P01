@@ -331,11 +331,32 @@ final class RecoilPlanFiles {
 
     static void delete(String name) throws IOException {
         Path path = projectFile(name, false);
+        Path projectDir = path.getParent();
+        Path presetsDir = projectDir.resolve(PRESETS_DIR);
+        if (Files.isDirectory(presetsDir, NOFOLLOW_LINKS)) {
+            checkDirectory(presetsDir);
+            Files.walkFileTree(presetsDir, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                    Files.deleteIfExists(file);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path directory, IOException exc) throws IOException {
+                    if (exc != null) {
+                        throw exc;
+                    }
+                    Files.deleteIfExists(directory);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        }
         Files.delete(path);
         try {
-            Files.deleteIfExists(path.getParent());
+            Files.deleteIfExists(projectDir);
         } catch (DirectoryNotEmptyException ignored) {
-            // Keep any other files stored alongside the project JSON.
+            // Keep any other unrelated files stored alongside the project JSON.
         }
     }
 
