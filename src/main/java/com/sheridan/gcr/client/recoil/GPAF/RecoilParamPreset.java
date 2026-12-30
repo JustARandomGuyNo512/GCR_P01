@@ -1,7 +1,9 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
-import com.sheridan.gcr.client.recoil.GPAF.variables.ParamVariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.DataVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.InlineVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.ParamVariableProvider;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
@@ -65,19 +67,20 @@ record RecoilParamPreset(int version,
         return Map.copyOf(copy);
     }
 
-    static RecoilParamPreset capture(RecoilDefinition definition, ProjectVariables variables) {
+    static RecoilParamPreset capture(RecoilDefinition definition) {
         var gunMap = captureCurves(definition.curves(), false);
         var cameraMap = captureCurves(definition.cameraCurves(), true);
 
         var inlineValues = new LinkedHashMap<String, Double>();
-        for (VariableDefinition def : variables.inline()) {
+        for (VariableDefinition def : InlineVariableProvider.INSTANCE.variables()) {
             inlineValues.put(def.name(), def.defaultValue());
         }
         var paramValues = new LinkedHashMap<String, Double>();
-        for (ParamVariableProvider.Entry entry : variables.params()) {
+        for (ParamVariableProvider.Entry entry : ParamVariableProvider.INSTANCE.entries()) {
             paramValues.put(entry.definition().name(), entry.definition().defaultValue());
         }
-        return new RecoilParamPreset(VERSION, gunMap, cameraMap, inlineValues, paramValues, variables.data());
+        return new RecoilParamPreset(VERSION, gunMap, cameraMap, inlineValues, paramValues,
+                DataVariableProvider.INSTANCE.toMap());
     }
 
     private static Map<String, Map<String, AxisParams>> captureCurves(List<Curve> list, boolean camera) {
@@ -103,7 +106,7 @@ record RecoilParamPreset(int version,
         return result;
     }
 
-    RecoilPlanFiles.Project applyTo(RecoilDefinition baseDefinition, ProjectVariables baseVariables, String presetName) {
+    RecoilPlan applyTo(RecoilDefinition baseDefinition, String presetName) {
         if (version != VERSION) {
             throw new RecoilPlan.ValidationException(
                     "Unsupported parameter preset version: " + version,
@@ -111,7 +114,11 @@ record RecoilParamPreset(int version,
         }
         List<Curve> updatedGunCurves = applyCurves(baseDefinition.curves(), curves, false);
         List<Curve> updatedCameraCurves = applyCurves(baseDefinition.cameraCurves(), cameraCurves, true);
-        ProjectVariables updatedVariables = applyVariables(baseVariables);
+
+        // Validate and prepare variable updates before mutating singleton pools.
+        List<VariableDefinition> updatedInline = buildUpdatedInline();
+        List<ParamVariableProvider.Entry> updatedParams = buildUpdatedParams();
+        Map<String, Double> updatedData = buildUpdatedData();
 
         RecoilDefinition merged = new RecoilDefinition(
                 baseDefinition.version(),
@@ -122,8 +129,10 @@ record RecoilParamPreset(int version,
                 baseDefinition.finalized(),
                 presetName
         );
-        RecoilPlan compiled = RecoilPlan.compile(merged, updatedVariables.registry());
-        return new RecoilPlanFiles.Project(compiled, updatedVariables);
+        InlineVariableProvider.INSTANCE.load(updatedInline);
+        ParamVariableProvider.INSTANCE.load(updatedParams);
+        RecoilVariableProviders.applyDataConfig(updatedData);
+        return RecoilPlan.compile(merged, RecoilVariableProviders.registry());
     }
 
     private static List<Curve> applyCurves(List<Curve> baseCurves, Map<String, Map<String, AxisParams>> presetCurves,
@@ -186,8 +195,9 @@ record RecoilParamPreset(int version,
         return updated;
     }
 
-    private ProjectVariables applyVariables(ProjectVariables base) {
-        Set<String> expectedInline = base.inline().stream().map(VariableDefinition::name).collect(Collectors.toSet());
+    private List<VariableDefinition> buildUpdatedInline() {
+        List<VariableDefinition> baseInline = InlineVariableProvider.INSTANCE.variables();
+        Set<String> expectedInline = baseInline.stream().map(VariableDefinition::name).collect(Collectors.toSet());
         for (String name : inline.keySet()) {
             if (!expectedInline.contains(name)) {
                 throw new RecoilPlan.ValidationException(
@@ -195,8 +205,8 @@ record RecoilParamPreset(int version,
                         "存档包含当前方案未声明的内联变量 · " + name);
             }
         }
-        var updatedInline = new ArrayList<VariableDefinition>(base.inline().size());
-        for (VariableDefinition def : base.inline()) {
+        var updatedInline = new ArrayList<VariableDefinition>(baseInline.size());
+        for (VariableDefinition def : baseInline) {
             Double value = inline.get(def.name());
             if (value == null) {
                 throw new RecoilPlan.ValidationException(
@@ -206,8 +216,12 @@ record RecoilParamPreset(int version,
             updatedInline.add(new VariableDefinition(def.name(), def.description(), value,
                     def.minValue(), def.maxValue(), def.source()));
         }
+        return updatedInline;
+    }
 
-        Set<String> expectedParams = base.params().stream()
+    private List<ParamVariableProvider.Entry> buildUpdatedParams() {
+        List<ParamVariableProvider.Entry> baseParams = ParamVariableProvider.INSTANCE.entries();
+        Set<String> expectedParams = baseParams.stream()
                 .map(entry -> entry.definition().name()).collect(Collectors.toSet());
         for (String name : params.keySet()) {
             if (!expectedParams.contains(name)) {
@@ -216,8 +230,8 @@ record RecoilParamPreset(int version,
                         "存档包含当前方案未声明的参数变量 · " + name);
             }
         }
-        var updatedParams = new ArrayList<ParamVariableProvider.Entry>(base.params().size());
-        for (ParamVariableProvider.Entry entry : base.params()) {
+        var updatedParams = new ArrayList<ParamVariableProvider.Entry>(baseParams.size());
+        for (ParamVariableProvider.Entry entry : baseParams) {
             VariableDefinition def = entry.definition();
             Double value = params.get(def.name());
             if (value == null) {
@@ -230,8 +244,11 @@ record RecoilParamPreset(int version,
                             def.minValue(), def.maxValue(), def.source()),
                     entry.bindingId()));
         }
+        return updatedParams;
+    }
 
-        Set<String> validDataKeys = RecoilShot.PARAMETERS.stream()
+    private Map<String, Double> buildUpdatedData() {
+        Set<String> validDataKeys = DataVariableProvider.PARAMETERS.stream()
                 .map(VariableDefinition::name).collect(Collectors.toSet());
         var updatedData = new LinkedHashMap<String, Double>();
         for (var entry : data.entrySet()) {
@@ -247,6 +264,6 @@ record RecoilParamPreset(int version,
             }
             updatedData.put(entry.getKey(), entry.getValue());
         }
-        return new ProjectVariables(updatedInline, updatedParams, updatedData);
+        return updatedData;
     }
 }

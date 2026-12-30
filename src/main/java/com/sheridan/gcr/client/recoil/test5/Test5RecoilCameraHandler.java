@@ -1,4 +1,4 @@
-package com.sheridan.gcr.client.recoil.v1;
+package com.sheridan.gcr.client.recoil.test5;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @OnlyIn(Dist.CLIENT)
-public class V1RecoilCameraHandler implements IRecoilCameraHandler {
+public class Test5RecoilCameraHandler implements IRecoilCameraHandler {
     private final IRecoilCameraHandler previous;
     private final Vector2f trans = new Vector2f();
     private volatile boolean clearPending;
@@ -43,7 +43,7 @@ public class V1RecoilCameraHandler implements IRecoilCameraHandler {
         rz9
     };
 
-    public V1RecoilCameraHandler(IRecoilCameraHandler previous) {
+    public Test5RecoilCameraHandler(IRecoilCameraHandler previous) {
         this.previous = previous;
         for (ExportedAxis axis : allAxes) {
             events.put(axis, List.of());
@@ -63,15 +63,15 @@ public class V1RecoilCameraHandler implements IRecoilCameraHandler {
     }
 
     public void onShoot(long now, double interval) {
-        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandX1();
+        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX1.value;
         double ads = com.sheridan.gcr.Client.getAimingProgress();
-        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandY1();
-        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandX2();
-        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.noiseRandY2();
-        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.recoilRandHeat();
-        double rand2 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand2();
-        double rand1 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand1();
-        double rand3 = com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders.shotRandoms().shotRand3();
+        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY1.value;
+        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX2.value;
+        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY2.value;
+        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.recoilRandHeat.value;
+        double rand2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand2.value;
+        double rand1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand1.value;
+        double rand3 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand3.value;
 
         rx1.dispatch(events, rx1.createEvent(now, interval, 1, noisex1 * (0.2 + ads * 0.25)));
         ry2.dispatch(events, ry2.createEvent(now, interval, 1, noisey1 * (0.1 + ads * 0.15)));

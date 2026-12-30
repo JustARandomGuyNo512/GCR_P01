@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -172,25 +171,8 @@ public final class ExportedRecoilData {
         }
     }
 
-    public RecoilVariableProviders.ShotConfig toShotConfig() {
-        var defaults = RecoilVariableProviders.ShotConfig.DEFAULT;
-        return new RecoilVariableProviders.ShotConfig(
-                dataOrDefault("X1HZ", defaults.x1Hz()),
-                dataOrDefault("Y1HZ", defaults.y1Hz()),
-                dataOrDefault("X2HZ", defaults.x2Hz()),
-                dataOrDefault("Y2HZ", defaults.y2Hz()),
-                dataOrDefault("randHeatInc", defaults.randHeatInc()),
-                dataOrDefault("randHeatDec", defaults.randHeatDec())
-        );
-    }
-
     public String toJson() {
         return GSON.toJson(this);
-    }
-
-    private double dataOrDefault(String key, double fallback) {
-        Double value = data.get(key);
-        return value != null && Double.isFinite(value) ? value : fallback;
     }
 
     private static <V> Map<String, V> copyMap(Map<String, V> source) {

@@ -4,11 +4,16 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSerializer;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.DataVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.InlineVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.ParamVariableProvider;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.loading.FMLPaths;
@@ -26,6 +31,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -54,8 +60,6 @@ final class RecoilPlanFiles {
 
     private RecoilPlanFiles() {}
 
-    record Project(RecoilPlan plan, ProjectVariables variables) {}
-
     static List<String> listProjects() throws IOException {
         Path root = projectsDirectory();
         if (Files.notExists(root, NOFOLLOW_LINKS)) {
@@ -75,7 +79,7 @@ final class RecoilPlanFiles {
         }
     }
 
-    static Project load(String name) throws IOException {
+    static RecoilPlan load(String name) throws IOException {
         return read(projectFile(name, false));
     }
 
@@ -96,17 +100,17 @@ final class RecoilPlanFiles {
         return FMLPaths.GAMEDIR.get().toAbsolutePath().resolve("gpaf_export").resolve(projectName);
     }
 
-    static void create(String name, Project project) throws IOException {
+    static void create(String name, RecoilPlan plan) throws IOException {
         Path path = projectFile(name, true);
         try {
-            write(path, project, false);
+            write(path, plan, false);
         } catch (FileAlreadyExistsException e) {
             throw new IOException(text("A project with this name already exists · ", "已有同名工程 · ") + name, e);
         }
     }
 
-    static void save(String name, Project project) throws IOException {
-        write(projectFile(name, false), project, true);
+    static void save(String name, RecoilPlan plan) throws IOException {
+        write(projectFile(name, false), plan, true);
     }
 
     static List<String> listPresets(String projectName) throws IOException {
@@ -411,7 +415,7 @@ final class RecoilPlanFiles {
         return Files.isRegularFile(legacyPath());
     }
 
-    static Project loadLegacyProject() throws IOException {
+    static RecoilPlan loadLegacyProject() throws IOException {
         return read(legacyPath());
     }
 
@@ -419,25 +423,76 @@ final class RecoilPlanFiles {
         return FMLPaths.CONFIGDIR.get().resolve(LEGACY_FILE);
     }
 
-    private static Project read(Path path) throws IOException {
+    private static RecoilPlan read(Path path) throws IOException {
         try (var reader = Files.newBufferedReader(path)) {
-            return decodeProject(GSON.fromJson(reader, JsonObject.class));
+            return decode(GSON.fromJson(reader, JsonObject.class));
         } catch (RuntimeException e) {
             throw new IOException(text("Could not load ", "无法载入 ") + path.getFileName()
                     + " · " + RecoilText.diagnostic(e), e);
         }
     }
 
-    static Project decodeProject(JsonObject json) {
-        ProjectVariables variables = json == null ? null : GSON.fromJson(json.get(VARIABLE_POOL), ProjectVariables.class);
-        if (variables == null) {
-            variables = ProjectVariables.EMPTY;
-        }
-        return new Project(RecoilPlan.compile(decodeDefinition(json), variables.registry()), variables);
+    static RecoilPlan decode(JsonObject json) {
+        JsonObject poolJson = json != null && json.has(VARIABLE_POOL) && json.get(VARIABLE_POOL).isJsonObject()
+                ? json.getAsJsonObject(VARIABLE_POOL) : null;
+        loadVariablePool(poolJson);
+        return RecoilPlan.compile(decodeDefinition(json), RecoilVariableProviders.registry());
     }
 
-    static RecoilPlan decode(JsonObject json) {
-        return decodeProject(json).plan();
+    /** Captures current CONST / PARAM / Data singleton pools as JSON for saving, undo, or dirty checks. */
+    static JsonObject captureVariablePool() {
+        List<VariableDefinition> inline = InlineVariableProvider.INSTANCE.variables();
+        List<ParamVariableProvider.Entry> params = ParamVariableProvider.INSTANCE.entries();
+        Map<String, Double> data = DataVariableProvider.INSTANCE.nonDefaultMap();
+        if (inline.isEmpty() && params.isEmpty() && data.isEmpty()) {
+            return null;
+        }
+        JsonObject pool = new JsonObject();
+        pool.add("inline", GSON.toJsonTree(inline));
+        pool.add("params", GSON.toJsonTree(params));
+        pool.add("data", GSON.toJsonTree(data));
+        return pool;
+    }
+
+    /** Loads a variablePool JSON object directly into CONST / PARAM / Data singleton pools. */
+    static void loadVariablePool(JsonObject poolJson) {
+        if (poolJson == null) {
+            RecoilVariableProviders.resetProjectPools();
+            return;
+        }
+        List<VariableDefinition> inline = new ArrayList<>();
+        if (poolJson.has("inline") && poolJson.get("inline").isJsonArray()) {
+            VariableDefinition[] defs = GSON.fromJson(poolJson.get("inline"), VariableDefinition[].class);
+            if (defs != null) {
+                for (VariableDefinition def : defs) {
+                    if (def != null) {
+                        inline.add(def);
+                    }
+                }
+            }
+        }
+        List<ParamVariableProvider.Entry> params = new ArrayList<>();
+        if (poolJson.has("params") && poolJson.get("params").isJsonArray()) {
+            ParamVariableProvider.Entry[] entries = GSON.fromJson(poolJson.get("params"), ParamVariableProvider.Entry[].class);
+            if (entries != null) {
+                for (ParamVariableProvider.Entry entry : entries) {
+                    if (entry != null) {
+                        params.add(entry);
+                    }
+                }
+            }
+        }
+        Map<String, Double> data = new LinkedHashMap<>();
+        if (poolJson.has("data") && poolJson.get("data").isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : poolJson.getAsJsonObject("data").entrySet()) {
+                if (entry.getValue() != null && entry.getValue().isJsonPrimitive()) {
+                    data.put(entry.getKey(), entry.getValue().getAsDouble());
+                }
+            }
+        }
+        InlineVariableProvider.INSTANCE.load(inline);
+        ParamVariableProvider.INSTANCE.load(params);
+        RecoilVariableProviders.applyDataConfig(data);
     }
 
     private static RecoilDefinition decodeDefinition(JsonObject json) {
@@ -586,10 +641,11 @@ final class RecoilPlanFiles {
         json.addProperty("version", VERSION);
     }
 
-    private static void write(Path path, Project project, boolean replace) throws IOException {
-        JsonObject json = GSON.toJsonTree(project.plan().definition()).getAsJsonObject();
-        if (!project.variables().equals(ProjectVariables.EMPTY)) {
-            json.add(VARIABLE_POOL, GSON.toJsonTree(project.variables()));
+    private static void write(Path path, RecoilPlan plan, boolean replace) throws IOException {
+        JsonObject json = GSON.toJsonTree(plan.definition()).getAsJsonObject();
+        JsonObject pool = captureVariablePool();
+        if (pool != null) {
+            json.add(VARIABLE_POOL, pool);
         }
         writeJson(path, json, replace);
     }

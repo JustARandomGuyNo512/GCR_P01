@@ -1,4 +1,4 @@
-package com.sheridan.gcr.client.recoil.v1;
+package com.sheridan.gcr.client.recoil.test5;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
@@ -26,9 +26,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @OnlyIn(Dist.CLIENT)
-public class V1RecoilUpdater implements IRecoilUpdater {
+public class Test5RecoilUpdater implements IRecoilUpdater {
     private final IRecoilUpdater previous;
-    private final V1RecoilCameraHandler cameraHandler;
+    private final Test5RecoilCameraHandler cameraHandler;
     private final Quaternionf renderRotation = new Quaternionf();
     private final Vector2f cameraStep = new Vector2f();
     private final Map<ExportedAxis, List<ExportedEvent>> events = new ConcurrentHashMap<>();
@@ -55,18 +55,17 @@ public class V1RecoilUpdater implements IRecoilUpdater {
     private final ExportedAxis ty17 = new ExportedAxis("up_lift.ty", ExportedAxis.EventPolicy.QUEUE);
     private final ExportedAxis rx18 = new ExportedAxis("shake.rx", ExportedAxis.EventPolicy.SINGLE);
     private final ExportedAxis ry19 = new ExportedAxis("shake.ry", ExportedAxis.EventPolicy.SINGLE);
-    private final ExportedAxis rz20 = new ExportedAxis("offest.rz", ExportedAxis.EventPolicy.SINGLE);
     private final ExportedAxis[] allAxes = {
         ty1, tz2, rx3, ry4, tx5, ty6, tx7, rx8,
         rx9, ry10, rz11, tx12, tz13, ty14, rx15, ry16,
-        ty17, rx18, ry19, rz20
+        ty17, rx18, ry19
     };
 
     private IGunModel pivotModel;
     private Vector3f pivot_REAR_HAND;
     private Vector3f pivot_ROLL_HEIGHT;
 
-    public V1RecoilUpdater(IRecoilUpdater previous, V1RecoilCameraHandler cameraHandler) {
+    public Test5RecoilUpdater(IRecoilUpdater previous, Test5RecoilCameraHandler cameraHandler) {
         this.previous = previous;
         this.cameraHandler = cameraHandler;
         for (ExportedAxis axis : allAxes) {
@@ -78,7 +77,7 @@ public class V1RecoilUpdater implements IRecoilUpdater {
         return previous;
     }
 
-    public V1RecoilCameraHandler getCameraHandler() {
+    public Test5RecoilCameraHandler getCameraHandler() {
         return cameraHandler;
     }
 
@@ -96,7 +95,7 @@ public class V1RecoilUpdater implements IRecoilUpdater {
         }
         this.data = nextData;
         nextData.applyGunAxes(allAxes);
-        RecoilVariableProviders.setShotConfig(nextData.toShotConfig());
+        RecoilVariableProviders.applyDataConfig(nextData.data());
         if (cameraHandler != null) {
             cameraHandler.applyData(nextData);
         }
@@ -115,17 +114,20 @@ public class V1RecoilUpdater implements IRecoilUpdater {
         long now = System.nanoTime();
         double interval = ExportedPivotHelper.shotIntervalNanos(stack, gun) * 1e-9;
         lastShootNanos = now;
+        ExportedRecoilData data = this.data;
 
         double ads = com.sheridan.gcr.Client.getAimingProgress();
-        double rand1 = RecoilVariableProviders.shotRandoms().shotRand1();
-        double rand3 = RecoilVariableProviders.shotRandoms().shotRand3();
-        double noisex2 = RecoilVariableProviders.noiseRandX2();
-        double noisey2 = RecoilVariableProviders.noiseRandY2();
-        double noisey1 = RecoilVariableProviders.noiseRandY1();
-        double noisex1 = RecoilVariableProviders.noiseRandX1();
-        double rpm = RecoilVariableProviders.rpmRatio();
-        double r_heat1 = RecoilVariableProviders.recoilRandHeat();
-        double rand2 = RecoilVariableProviders.shotRandoms().shotRand2();
+        double rand1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand1.value;
+        double rand3 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand3.value;
+        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX2.value;
+        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY2.value;
+        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY1.value;
+        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX1.value;
+        double rpm = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.rpmRatio();
+        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.recoilRandHeat.value;
+        double pitch1 = data.get("recoil_rand_pitch1");
+        double yaw1 = data.get("recoil_rand_yaw1");
+        double rand2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand2.value;
 
         ty1.dispatch(events, ty1.createEvent(now, interval, 1, 1 - ads));
         tz2.dispatch(events, tz2.createEvent(now, interval, 1 * (1 - ads * 0.5), (0.9 + rand1 * 0.1 + rand3 * 0.1) * (1 - ads * 0.7)));
@@ -135,8 +137,8 @@ public class V1RecoilUpdater implements IRecoilUpdater {
         ty6.dispatch(events, ty6.createEvent(now, interval, 1 - ads * 0.5, ((-noisex1) * 0.7 + (-noisex2) * 0.4) * (1 - ads * 0.8)));
         tx7.dispatch(events, tx7.createEvent(now, interval, rpm, 1 - ads));
         rx8.dispatch(events, rx8.createEvent(now, interval, 1, (0.9 + rand1 * 0.2) * (r_heat1 * 0.3 + 0.7) * (1 - ads * 0.95)));
-        rx9.dispatch(events, rx9.createEvent(now, interval, 1, noisex1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9)));
-        ry10.dispatch(events, ry10.createEvent(now, interval, 1, noisey1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9)));
+        rx9.dispatch(events, rx9.createEvent(now, interval, 1, noisex1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9) * pitch1));
+        ry10.dispatch(events, ry10.createEvent(now, interval, 1, noisey1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9) * yaw1));
         rz11.dispatch(events, rz11.createEvent(now, interval, 1 - ads * 0.5, (0.8 + rand1 * 0.2 + rand2 * 0.2) * (1 - ads * 0.85)));
         tx12.dispatch(events, tx12.createEvent(now, interval, Math.sqrt(rpm), (rand2 * 2 - 1) * (1 - ads)));
         tz13.dispatch(events, tz13.createEvent(now, interval, Math.sqrt(rpm) * (1.5 - r_heat1 * 0.5), 1 - ads * 0.7));
@@ -146,7 +148,6 @@ public class V1RecoilUpdater implements IRecoilUpdater {
         ty17.dispatch(events, ty17.createEvent(now, interval, 1, 1 - ads));
         rx18.dispatch(events, rx18.createEvent(now, interval, Math.sqrt(rpm), (rand3 * 2 - 1) * (1 - ads * 0.9)));
         ry19.dispatch(events, ry19.createEvent(now, interval, rpm, (rand1 * 2 - 1) * (1 - ads)));
-        rz20.dispatch(events, rz20.createEvent(now, interval, 1, 1));
 
         if (cameraHandler != null) {
             cameraHandler.onShoot(now, interval);
@@ -274,12 +275,6 @@ public class V1RecoilUpdater implements IRecoilUpdater {
                 poseStack.translate(-pivot_REAR_HAND.x, -pivot_REAR_HAND.y, -pivot_REAR_HAND.z);
             }
             poseStack.mulPose(renderRotation.rotationXYZ(ExportedPivotHelper.weightedRadians(g11x, 0.5f), ExportedPivotHelper.weightedRadians(g11y, 0.5f), 0f));
-        }
-
-        // Order 90: ROTATION
-        float g12z = rz20.calc(now, events);
-        if (g12z != 0f) {
-            poseStack.mulPose(renderRotation.rotationXYZ(0f, 0f, ExportedPivotHelper.radians(g12z)));
         }
     }
 

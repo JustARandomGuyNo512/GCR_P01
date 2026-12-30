@@ -490,7 +490,7 @@ public final class JavaProjectExporter {
         sb.append("        }\n");
         sb.append("        this.data = nextData;\n");
         sb.append("        nextData.applyGunAxes(allAxes);\n");
-        sb.append("        RecoilVariableProviders.setShotConfig(nextData.toShotConfig());\n");
+        sb.append("        RecoilVariableProviders.applyDataConfig(nextData.data());\n");
         sb.append("        if (cameraHandler != null) {\n");
         sb.append("            cameraHandler.applyData(nextData);\n");
         sb.append("        }\n");
@@ -988,7 +988,7 @@ public final class JavaProjectExporter {
         sb.append("        boolean restored = false;\n");
         sb.append("        if (handler.getRecoilUpdater() instanceof ").append(updaterClass).append(" existing) {\n");
         sb.append("            handler.setRecoilUpdater(existing.getPrevious());\n");
-        sb.append("            RecoilVariableProviders.resetShotConfig();\n");
+        sb.append("            RecoilVariableProviders.resetDataConfig();\n");
         sb.append("            restored = true;\n");
         sb.append("        }\n");
         sb.append("        if (RecoilCameraHandler.getInstance() instanceof ").append(cameraClass).append(" existing) {\n");

@@ -3,16 +3,20 @@ package com.sheridan.gcr.client.recoil.GPAF;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
-import com.sheridan.gcr.client.recoil.GPAF.variables.InlineVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.MutableVariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition.Source;
+import com.sheridan.gcr.client.recoil.GPAF.variables.VariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.DataVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.ParamVariableProvider;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +26,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
@@ -41,9 +44,8 @@ final class RecoilVariablesScreen extends Screen {
 
     private final Screen parent;
     private final boolean finalized;
-    private final Consumer<ProjectVariables> apply;
-    private ProjectVariables variables;
-    private VariableRegistry registry;
+    private final Runnable onDone;
+    private final VariableRegistry registry;
     private String namespace;
     private String selected;
     private String message = "";
@@ -58,13 +60,12 @@ final class RecoilVariablesScreen extends Screen {
     private boolean livePreview;
     private int previewTicks;
 
-    RecoilVariablesScreen(Screen parent, ProjectVariables initial, boolean finalized, Consumer<ProjectVariables> apply) {
+    RecoilVariablesScreen(Screen parent, boolean finalized, Runnable onDone) {
         super(Component.literal(text("GPAF Variables", "GPAF 变量池")));
         this.parent = parent;
         this.finalized = finalized;
-        this.apply = apply;
-        variables = initial;
-        registry = initial.registry();
+        this.onDone = onDone;
+        this.registry = RecoilVariableProviders.registry();
         namespace = registry.namespaces().getFirst();
         selected = firstVariable();
     }
@@ -110,7 +111,9 @@ final class RecoilVariablesScreen extends Screen {
             setStatus(text("Apply or cancel the variable edit first.", "请先应用或取消当前变量编辑。"));
             return;
         }
-        apply.accept(variables);
+        if (onDone != null) {
+            onDone.run();
+        }
         minecraft.setScreen(parent);
     }
 
@@ -136,11 +139,11 @@ final class RecoilVariablesScreen extends Screen {
     }
 
     private boolean isParam() {
-        return ProjectVariables.PARAM_NAMESPACE.equals(namespace);
+        return ParamVariableProvider.NAMESPACE.equals(namespace);
     }
 
     private boolean canEdit() {
-        return (isParam() || InlineVariableProvider.NAMESPACE.equals(namespace))
+        return registry.provider(namespace) instanceof MutableVariableProvider
                 && registry.provider(namespace).canAddCustomVariable();
     }
 
@@ -160,7 +163,10 @@ final class RecoilVariablesScreen extends Screen {
             boolean selectedRow = name.equals(selected);
             var button = button(name, () -> selectVariable(name));
             button.setText(Component.literal(name).withColor(selectedRow ? 0xFFFFA0 : 0xFFFFFF));
-            button.textStyle(s -> s.adaptiveWidth(false).textWrap(TextWrap.HOVER_ROLL));
+            button.textStyle(s -> s.adaptiveWidth(false)
+                    .textAlignHorizontal(Horizontal.LEFT)
+                    .textWrap(TextWrap.HOVER_ROLL));
+            button.text.layout(l -> l.flex(1).minWidth(0));
             button.style(s -> s.tooltips(Component.literal(name)));
             button.layout(l -> l.widthPercent(100));
             button.setActive(!editing);
@@ -200,10 +206,10 @@ final class RecoilVariablesScreen extends Screen {
             property(text("Maximum", "最大值"), wrappedLabel(definition.maxValue().toString()));
         }
         property(text("Java export", "Java 导出"), wrappedLabel(resolved(() -> registry.transform(namespace, selected))));
-        if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
+        if (DataVariableProvider.NAMESPACE.equals(namespace)) {
             details.addChild(row().addChildren(button(text("Edit", "编辑"), () -> startEdit(definition)),
                     button(text("Reset", "重置"), () -> {
-                        updateVariables(variables.withData(selected, null));
+                        DataVariableProvider.INSTANCE.reset(selected);
                         showSelection();
                     })));
         } else if (canEdit()) {
@@ -237,7 +243,7 @@ final class RecoilVariablesScreen extends Screen {
         var name = input(draft.name(), "");
         var value = input(draft.value(), "");
         var description = input(draft.description(), text("Optional", "可留空"));
-        if (ProjectVariables.DATA_NAMESPACE.equals(namespace) || finalized) {
+        if (DataVariableProvider.NAMESPACE.equals(namespace) || finalized) {
             name.setActive(false);
             description.setActive(false);
         }
@@ -254,10 +260,14 @@ final class RecoilVariablesScreen extends Screen {
     private void applyForm() {
         Draft draft = form.draft();
         try {
-            if (ProjectVariables.DATA_NAMESPACE.equals(namespace)) {
-                updateVariables(variables.withData(selected, number(draft.value())));
+            if (DataVariableProvider.NAMESPACE.equals(namespace)) {
+                DataVariableProvider.INSTANCE.set(selected, number(draft.value()));
                 showSelection();
                 return;
+            }
+            VariableProvider provider = registry.provider(namespace);
+            if (!(provider instanceof MutableVariableProvider mutable)) {
+                throw new IllegalArgumentException(text("Namespace is read-only.", "该命名空间只读。"));
             }
             VariableDefinition existing = draft.existing();
             if (finalized && existing == null) {
@@ -270,11 +280,14 @@ final class RecoilVariablesScreen extends Screen {
             Source source = isParam() ? Source.PARAM : Source.INLINE;
             Double minimum = existing == null ? null : existing.minValue();
             Double maximum = existing == null ? null : existing.maxValue();
-            String oldName = existing == null ? null : existing.name();
             String description = finalized ? existing.description() : draft.description().strip();
             var definition = new VariableDefinition(name, description, number(draft.value()),
                     minimum, maximum, source);
-            updateVariables(variables.withVariable(namespace, oldName, definition));
+            if (existing == null) {
+                mutable.add(definition);
+            } else {
+                mutable.update(existing.name(), definition);
+            }
             selected = name;
             showSelection();
         } catch (IllegalArgumentException e) {
@@ -286,15 +299,12 @@ final class RecoilVariablesScreen extends Screen {
         if (finalized) {
             return;
         }
-        updateVariables(variables.withoutVariable(namespace, selected));
+        VariableProvider provider = registry.provider(namespace);
+        if (provider instanceof MutableVariableProvider mutable) {
+            mutable.remove(selected);
+        }
         selected = firstVariable();
         showSelection();
-    }
-
-    private void updateVariables(ProjectVariables updated) {
-        VariableRegistry updatedRegistry = updated.registry();
-        variables = updated;
-        registry = updatedRegistry;
     }
 
     private void setStatus(String message) {

@@ -67,7 +67,7 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
         IRecoilUpdater current = handler.getRecoilUpdater();
         IRecoilUpdater previous = current instanceof GPAFRecoilUpdater gpaf ? gpaf.previous : current;
         var updater = new GPAFRecoilUpdater(plan, previous);
-        RecoilVariableProviders.setShotConfig(plan.shotConfig());
+        RecoilVariableProviders.applyDataConfig(plan.variables());
         handler.setRecoilUpdater(updater);
         GPAFRecoilCameraHandler.install(updater);
         return updater;
@@ -78,7 +78,7 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
         boolean restored = false;
         if (handler.getRecoilUpdater() instanceof GPAFRecoilUpdater gpaf) {
             handler.setRecoilUpdater(gpaf.previous);
-            RecoilVariableProviders.resetShotConfig();
+            RecoilVariableProviders.resetDataConfig();
             restored = true;
         }
         return GPAFRecoilCameraHandler.restorePrevious() || restored;

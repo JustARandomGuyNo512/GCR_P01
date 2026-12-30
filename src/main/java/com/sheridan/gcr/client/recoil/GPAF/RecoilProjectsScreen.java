@@ -1,5 +1,6 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -9,8 +10,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.sheridan.gcr.client.recoil.GPAF.export.JavaProjectExporter;
-import com.sheridan.gcr.client.recoil.GPAF.variables.ParamVariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableDefinition;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.DataVariableProvider;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.ParamVariableProvider;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -159,12 +161,16 @@ final class RecoilProjectsScreen extends Screen {
     private void create(boolean importLegacy) {
         String name = draftName.strip();
         try {
-            var project = importLegacy ? RecoilPlanFiles.loadLegacyProject() : new RecoilPlanFiles.Project(
-                    RecoilPlan.compile(new RecoilDefinition(RecoilDefinition.VERSION, List.of(), List.of())),
-                    ProjectVariables.EMPTY);
-            RecoilPlanFiles.create(name, project);
+            RecoilPlan plan;
+            if (importLegacy) {
+                plan = RecoilPlanFiles.loadLegacyProject();
+            } else {
+                RecoilVariableProviders.resetProjectPools();
+                plan = RecoilPlan.compile(new RecoilDefinition(RecoilDefinition.VERSION, List.of(), List.of()));
+            }
+            RecoilPlanFiles.create(name, plan);
             draftName = "";
-            edit(name, project);
+            edit(name, plan);
         } catch (IOException e) {
             setStatus(text("Could not create project · ", "无法新建工程 · ") + e.getMessage());
         }
@@ -178,9 +184,9 @@ final class RecoilProjectsScreen extends Screen {
         }
     }
 
-    private void edit(String name, RecoilPlanFiles.Project project) {
+    private void edit(String name, RecoilPlan plan) {
         message = "";
-        minecraft.setScreen(new RecoilEditorScreen(this, name, project));
+        minecraft.setScreen(new RecoilEditorScreen(this, name, plan));
     }
 
     private void confirmDelete(String name) {
@@ -212,35 +218,36 @@ final class RecoilProjectsScreen extends Screen {
     }
 
     private static List<JavaProjectExporter.PresetSource> collectPresetSources(
-            String projectName, RecoilPlanFiles.Project baseProject) throws IOException {
+            String projectName, RecoilPlan basePlan) throws IOException {
         var sources = new ArrayList<JavaProjectExporter.PresetSource>();
         List<String> presetNames = RecoilPlanFiles.listPresets(projectName);
         if (presetNames.isEmpty()) {
-            sources.add(toPresetSource("default", baseProject));
+            sources.add(toPresetSource("default", basePlan));
             return sources;
         }
-        RecoilDefinition baseDef = baseProject.plan().definition();
-        ProjectVariables baseVars = baseProject.variables();
-        for (String presetName : presetNames) {
-            RecoilParamPreset preset = RecoilPlanFiles.loadPreset(projectName, presetName);
-            RecoilPlanFiles.Project applied = preset.applyTo(baseDef, baseVars, presetName);
-            sources.add(toPresetSource(presetName, applied));
+        RecoilDefinition baseDef = basePlan.definition();
+        JsonObject basePool = RecoilPlanFiles.captureVariablePool();
+        try {
+            for (String presetName : presetNames) {
+                RecoilPlanFiles.loadVariablePool(basePool);
+                RecoilParamPreset preset = RecoilPlanFiles.loadPreset(projectName, presetName);
+                RecoilPlan applied = preset.applyTo(baseDef, presetName);
+                sources.add(toPresetSource(presetName, applied));
+            }
+        } finally {
+            // Restore base project variables into singleton pools after iterating presets.
+            RecoilPlanFiles.loadVariablePool(basePool);
         }
         return sources;
     }
 
-    private static JavaProjectExporter.PresetSource toPresetSource(String name, RecoilPlanFiles.Project project) {
+    private static JavaProjectExporter.PresetSource toPresetSource(String name, RecoilPlan plan) {
         var params = new LinkedHashMap<String, Double>();
-        for (ParamVariableProvider.Entry entry : project.variables().params()) {
+        for (ParamVariableProvider.Entry entry : ParamVariableProvider.INSTANCE.entries()) {
             VariableDefinition def = entry.definition();
             params.put(def.name(), def.defaultValue());
         }
-        var data = new LinkedHashMap<String, Double>();
-        for (VariableDefinition param : RecoilShot.PARAMETERS) {
-            double value = project.variables().data().getOrDefault(param.name(), param.defaultValue());
-            data.put(param.name(), value);
-        }
-        return new JavaProjectExporter.PresetSource(name, project.plan(), params, data);
+        return new JavaProjectExporter.PresetSource(name, plan, params, DataVariableProvider.INSTANCE.toMap());
     }
 
     @Override
@@ -351,15 +358,15 @@ final class RecoilProjectsScreen extends Screen {
                 return;
             }
             try {
-                RecoilPlanFiles.Project project = RecoilPlanFiles.load(projectName);
-                if (!project.plan().definition().finalized()) {
+                RecoilPlan plan = RecoilPlanFiles.load(projectName);
+                if (!plan.definition().finalized()) {
                     showError(text("Project must be finalized before export", "工程必须先定稿才能导出"));
                     return;
                 }
-                List<JavaProjectExporter.PresetSource> presets = collectPresetSources(projectName, project);
+                List<JavaProjectExporter.PresetSource> presets = collectPresetSources(projectName, plan);
                 Path outDir = RecoilPlanFiles.exportDirectory(projectName);
                 JavaProjectExporter.ExportResult result = JavaProjectExporter.export(
-                        new JavaProjectExporter.ExportRequest(projectName, prefix, pkg, project.plan(), presets, outDir));
+                        new JavaProjectExporter.ExportRequest(projectName, prefix, pkg, plan, presets, outDir));
                 parent.message = text("Exported Java project to ", "已导出 Java 工程至 ")
                         + result.outputDirectory()
                         + text(" (" + result.presetFiles().size() + " preset(s))",

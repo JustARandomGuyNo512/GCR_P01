@@ -2,8 +2,8 @@ package com.sheridan.gcr.client.recoil.GPAF.export;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
-import com.sheridan.gcr.client.recoil.GPAF.variables.InlineVariableProvider;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.InlineVariableProvider;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 

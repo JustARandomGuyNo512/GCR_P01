@@ -5,7 +5,7 @@ import com.sheridan.gcr.client.model.modular.IGunModel;
 import com.sheridan.gcr.client.recoil.GPAF.RecoilVariableProviders;
 
 import com.sheridan.gcr.client.recoil.GPAF.export.ExportedRecoilData;
-import com.sheridan.gcr.client.recoil.v1.V1RecoilInstaller;
+import com.sheridan.gcr.client.recoil.test5.Test5RecoilInstaller;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -26,7 +26,7 @@ public class RecoilHandler {
 
     static {
         //INSTANCE.setRecoilUpdater(new RecoilUpdater());
-        String test = """
+        String testData = """
                 {
                   "version": 1,
                   "name": "AKM",
@@ -579,29 +579,6 @@ public class RecoilHandler {
                       "activeIntervals": 1.0,
                       "recoveryIntervals": 1.0,
                       "ballisticGain": 0.0
-                    },
-                    "offest.rz": {
-                      "nodes": [
-                        {
-                          "time": 0.0,
-                          "value": 0.0
-                        },
-                        {
-                          "time": 0.1,
-                          "value": 0.0
-                        },
-                        {
-                          "time": 0.2,
-                          "value": 0.0
-                        }
-                      ],
-                      "interpolation": "SMOOTH",
-                      "decay": 0.0,
-                      "mapping": "NATIVE",
-                      "activeEnd": 0.1,
-                      "activeIntervals": 1.0,
-                      "recoveryIntervals": 1.0,
-                      "ballisticGain": 0.0
                     }
                   },
                   "camera": {
@@ -845,20 +822,24 @@ public class RecoilHandler {
                       "ballisticGain": 0.0
                     }
                   },
-                  "params": {},
+                  "params": {
+                    "recoil_rand_yaw1": 1.0,
+                    "recoil_rand_pitch1": 1.0
+                  },
                   "data": {
-                    "X1HZ": 3.5,
-                    "Y1HZ": 4.0,
-                    "X2HZ": 10.0,
-                    "Y2HZ": 10.0,
-                    "randHeatInc": 0.15,
-                    "randHeatDec": 0.1
+                    "X1HZ": 2.0,
+                    "Y1HZ": 2.0,
+                    "X2HZ": 5.0,
+                    "Y2HZ": 5.0,
+                    "randHeatInc": 0.1,
+                    "randHeatDec": 0.15
                   }
                 }
                 """;
+        ExportedRecoilData load;
         try {
-            ExportedRecoilData data = ExportedRecoilData.load(test);
-            V1RecoilInstaller.install(data);
+            load = ExportedRecoilData.load(testData);
+            Test5RecoilInstaller.install(load);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

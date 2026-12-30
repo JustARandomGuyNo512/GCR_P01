@@ -1,4 +1,4 @@
-package com.sheridan.gcr.client.recoil.v1;
+package com.sheridan.gcr.client.recoil.test5;
 
 import com.sheridan.gcr.client.recoil.IRecoilCameraHandler;
 import com.sheridan.gcr.client.recoil.IRecoilUpdater;
@@ -13,27 +13,27 @@ import net.neoforged.api.distmarker.OnlyIn;
 import java.io.IOException;
 
 @OnlyIn(Dist.CLIENT)
-public final class V1RecoilInstaller {
-    private V1RecoilInstaller() {}
+public final class Test5RecoilInstaller {
+    private Test5RecoilInstaller() {}
 
-    public static V1RecoilUpdater install() {
+    public static Test5RecoilUpdater install() {
         return install((ExportedRecoilData) null);
     }
 
-    public static V1RecoilUpdater install(ResourceLocation presetLocation) throws IOException {
+    public static Test5RecoilUpdater install(ResourceLocation presetLocation) throws IOException {
         return install(ExportedRecoilData.load(presetLocation));
     }
 
-    public static V1RecoilUpdater install(ExportedRecoilData data) {
+    public static Test5RecoilUpdater install(ExportedRecoilData data) {
         RecoilHandler handler = RecoilHandler.INSTANCE;
         IRecoilUpdater currentUpdater = handler.getRecoilUpdater();
-        IRecoilUpdater previousUpdater = currentUpdater instanceof V1RecoilUpdater existing ? existing.getPrevious() : currentUpdater;
+        IRecoilUpdater previousUpdater = currentUpdater instanceof Test5RecoilUpdater existing ? existing.getPrevious() : currentUpdater;
 
         IRecoilCameraHandler currentCamera = RecoilCameraHandler.getInstance();
-        IRecoilCameraHandler previousCamera = currentCamera instanceof V1RecoilCameraHandler existing ? existing.getPrevious() : currentCamera;
+        IRecoilCameraHandler previousCamera = currentCamera instanceof Test5RecoilCameraHandler existing ? existing.getPrevious() : currentCamera;
 
-        V1RecoilCameraHandler cameraHandler = new V1RecoilCameraHandler(previousCamera);
-        V1RecoilUpdater updater = new V1RecoilUpdater(previousUpdater, cameraHandler);
+        Test5RecoilCameraHandler cameraHandler = new Test5RecoilCameraHandler(previousCamera);
+        Test5RecoilUpdater updater = new Test5RecoilUpdater(previousUpdater, cameraHandler);
         if (data != null) {
             updater.applyData(data);
         }
@@ -45,12 +45,12 @@ public final class V1RecoilInstaller {
     public static boolean restorePrevious() {
         RecoilHandler handler = RecoilHandler.INSTANCE;
         boolean restored = false;
-        if (handler.getRecoilUpdater() instanceof V1RecoilUpdater existing) {
+        if (handler.getRecoilUpdater() instanceof Test5RecoilUpdater existing) {
             handler.setRecoilUpdater(existing.getPrevious());
-            RecoilVariableProviders.resetShotConfig();
+            RecoilVariableProviders.resetDataConfig();
             restored = true;
         }
-        if (RecoilCameraHandler.getInstance() instanceof V1RecoilCameraHandler existing) {
+        if (RecoilCameraHandler.getInstance() instanceof Test5RecoilCameraHandler existing) {
             RecoilCameraHandler.setInstance(existing.getPrevious());
             restored = true;
         }

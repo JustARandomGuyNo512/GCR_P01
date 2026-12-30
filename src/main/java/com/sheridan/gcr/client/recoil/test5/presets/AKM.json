@@ -550,29 +550,6 @@
       "activeIntervals": 1.0,
       "recoveryIntervals": 1.0,
       "ballisticGain": 0.0
-    },
-    "offest.rz": {
-      "nodes": [
-        {
-          "time": 0.0,
-          "value": 0.0
-        },
-        {
-          "time": 0.1,
-          "value": 0.0
-        },
-        {
-          "time": 0.2,
-          "value": 0.0
-        }
-      ],
-      "interpolation": "SMOOTH",
-      "decay": 0.0,
-      "mapping": "NATIVE",
-      "activeEnd": 0.1,
-      "activeIntervals": 1.0,
-      "recoveryIntervals": 1.0,
-      "ballisticGain": 0.0
     }
   },
   "camera": {
@@ -816,13 +793,16 @@
       "ballisticGain": 0.0
     }
   },
-  "params": {},
+  "params": {
+    "recoil_rand_yaw1": 1.0,
+    "recoil_rand_pitch1": 1.0
+  },
   "data": {
-    "X1HZ": 3.5,
-    "Y1HZ": 4.0,
-    "X2HZ": 10.0,
-    "Y2HZ": 10.0,
-    "randHeatInc": 0.15,
-    "randHeatDec": 0.1
+    "X1HZ": 2.0,
+    "Y1HZ": 2.0,
+    "X2HZ": 5.0,
+    "Y2HZ": 5.0,
+    "randHeatInc": 0.1,
+    "randHeatDec": 0.15
   }
 }

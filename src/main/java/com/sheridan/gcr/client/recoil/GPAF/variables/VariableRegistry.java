@@ -1,53 +1,52 @@
 package com.sheridan.gcr.client.recoil.GPAF.variables;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class VariableRegistry {
-    private record Entry(VariableProvider provider, List<VariableDefinition> variables,
-                         Map<String, VariableDefinition> byName) {}
-
-    private final Map<String, Entry> namespaces = new LinkedHashMap<>();
+    private final Map<String, VariableProvider> providers = new LinkedHashMap<>();
 
     public void register(VariableProvider provider) {
         String namespace = provider.namespace();
         VariableDefinition.requireIdentifier(namespace, "Namespace");
-        if (namespaces.containsKey(namespace)) {
+        if (providers.containsKey(namespace)) {
             throw new IllegalArgumentException("Variable namespace already registered: " + namespace);
         }
-        List<VariableDefinition> variables = List.copyOf(provider.variables());
-        Map<String, VariableDefinition> byName = new LinkedHashMap<>();
-        for (VariableDefinition variable : variables) {
-            if (byName.putIfAbsent(variable.name(), variable) != null) {
-                throw new IllegalArgumentException("Duplicate variable: " + namespace + "." + variable.name());
-            }
-        }
-        namespaces.put(namespace, new Entry(provider, variables, byName));
+        providers.put(namespace, provider);
     }
 
     public List<String> namespaces() {
-        return List.copyOf(namespaces.keySet());
+        return Collections.unmodifiableList(new ArrayList<>(providers.keySet()));
     }
 
     public boolean contains(String namespace, String name) {
-        Entry entry = namespaces.get(namespace);
-        return entry != null && entry.byName().containsKey(name);
+        VariableProvider provider = providers.get(namespace);
+        if (provider == null) {
+            return false;
+        }
+        return findDefinition(provider, name) != null;
     }
 
     public VariableProvider provider(String namespace) {
-        return entry(namespace).provider();
+        VariableProvider provider = providers.get(namespace);
+        if (provider == null) {
+            throw new IllegalArgumentException("Unknown variable namespace: " + namespace);
+        }
+        return provider;
     }
 
     public List<VariableDefinition> variables(String namespace) {
-        return entry(namespace).variables();
+        return provider(namespace).variables();
     }
 
     public double get(String namespace, String name) {
-        Entry entry = entry(namespace);
-        VariableDefinition variable = definition(entry, name);
-        double value = entry.provider().get(name);
-        String problem = variable.valueProblem(value);
+        VariableProvider provider = provider(namespace);
+        VariableDefinition definition = requireDefinition(provider, name);
+        double value = provider.get(name);
+        String problem = definition.valueProblem(value);
         if (problem != null) {
             throw new IllegalStateException("Preview value of " + namespace + "." + name + " " + problem);
         }
@@ -55,27 +54,28 @@ public final class VariableRegistry {
     }
 
     public String transform(String namespace, String name) {
-        Entry entry = entry(namespace);
-        definition(entry, name);
-        String expression = entry.provider().transform(name);
+        VariableProvider provider = provider(namespace);
+        requireDefinition(provider, name);
+        String expression = provider.transform(name);
         if (expression == null || expression.isBlank()) {
             throw new IllegalStateException("No Java expression for " + namespace + "." + name);
         }
         return expression;
     }
 
-    private Entry entry(String namespace) {
-        Entry entry = namespaces.get(namespace);
-        if (entry == null) {
-            throw new IllegalArgumentException("Unknown variable namespace: " + namespace);
+    private static VariableDefinition findDefinition(VariableProvider provider, String name) {
+        for (VariableDefinition definition : provider.variables()) {
+            if (definition.name.equals(name)) {
+                return definition;
+            }
         }
-        return entry;
+        return null;
     }
 
-    private static VariableDefinition definition(Entry entry, String name) {
-        VariableDefinition definition = entry.byName().get(name);
+    private static VariableDefinition requireDefinition(VariableProvider provider, String name) {
+        VariableDefinition definition = findDefinition(provider, name);
         if (definition == null) {
-            throw new IllegalArgumentException("Unknown variable: " + entry.provider().namespace() + "." + name);
+            throw new IllegalArgumentException("Unknown variable: " + provider.namespace() + "." + name);
         }
         return definition;
     }

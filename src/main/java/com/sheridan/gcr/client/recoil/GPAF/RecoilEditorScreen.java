@@ -1,5 +1,6 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
+import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -57,7 +58,7 @@ final class RecoilEditorScreen extends Screen {
     private static final int MAX_STEPS = 32;
     private static final Axis[] AXES = Axis.values();
 
-    private record EditState(RecoilDefinition definition, ProjectVariables variables, EditMode editMode,
+    private record EditState(RecoilDefinition definition, JsonObject variablePool, EditMode editMode,
                              int gunCurveIndex, int cameraCurveIndex, int pivotIndex,
                              Panel panel, Axis axis, int nodeIndex, Map<Axis, BitSet> selection) {}
 
@@ -67,8 +68,7 @@ final class RecoilEditorScreen extends Screen {
     private final EnumMap<EditMode, Integer> curveIndices = new EnumMap<>(EditMode.class);
     private final List<PivotDraft> pivots = new ArrayList<>();
     private RecoilDefinition savedDefinition;
-    private ProjectVariables variables;
-    private ProjectVariables savedVariables;
+    private JsonObject savedVariablePool;
     private AliasScope globalAliases;
     private boolean finalized;
     private String activePreset;
@@ -102,33 +102,33 @@ final class RecoilEditorScreen extends Screen {
     private TextField nodeTime;
     private TextField nodeValue;
 
-    RecoilEditorScreen(Screen parent, String projectName, RecoilPlanFiles.Project project) {
+    RecoilEditorScreen(Screen parent, String projectName, RecoilPlan plan) {
         super(Component.literal(text("GPAF Recoil Editor", "GPAF 后坐力编辑器")));
         this.parent = parent;
         this.projectName = projectName;
         var gunCurves = new ArrayList<CurveDraft>();
         var cameraCurves = new ArrayList<CurveDraft>();
-        project.plan().definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
-        project.plan().definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
+        plan.definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
+        plan.definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
         curveGroups.put(EditMode.GUN, gunCurves);
         curveGroups.put(EditMode.CAMERA, cameraCurves);
         curveIndices.put(EditMode.GUN, gunCurves.isEmpty() ? -1 : 0);
         curveIndices.put(EditMode.CAMERA, cameraCurves.isEmpty() ? -1 : 0);
-        project.plan().definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
+        plan.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
         pivotIndex = pivots.isEmpty() ? -1 : 0;
-        globalAliases = project.plan().definition().globalAliases();
-        finalized = project.plan().definition().finalized();
-        String loadedPreset = project.plan().definition().activePreset();
+        globalAliases = plan.definition().globalAliases();
+        finalized = plan.definition().finalized();
+        String loadedPreset = plan.definition().activePreset();
         activePreset = finalized && RecoilPlanFiles.hasPreset(projectName, loadedPreset) ? loadedPreset : null;
         savedDefinition = definition();
-        variables = project.variables();
-        savedVariables = variables;
+        savedVariablePool = RecoilPlanFiles.captureVariablePool();
         setEditingAxis(primaryAxis());
     }
 
     @Override
     public void onClose() {
-        if (savedDefinition.equals(definition()) && savedVariables.equals(variables)) {
+        if (savedDefinition.equals(definition())
+                && Objects.equals(savedVariablePool, RecoilPlanFiles.captureVariablePool())) {
             minecraft.setScreen(parent);
             return;
         }
@@ -287,10 +287,7 @@ final class RecoilEditorScreen extends Screen {
     private void openVariables() {
         finishDrag();
         EditState before = snapshot();
-        minecraft.setScreen(new RecoilVariablesScreen(this, variables, finalized, updated -> {
-            variables = updated;
-            remember(before, null);
-        }));
+        minecraft.setScreen(new RecoilVariablesScreen(this, finalized, () -> remember(before, null)));
     }
 
     private void confirmFinalize() {
@@ -368,15 +365,15 @@ final class RecoilEditorScreen extends Screen {
         if (plan == null) {
             return message;
         }
-        RecoilParamPreset preset = RecoilParamPreset.capture(plan.definition(), variables);
+        RecoilParamPreset preset = RecoilParamPreset.capture(plan.definition());
         try {
             RecoilPlanFiles.createPreset(projectName, name, preset);
             activePreset = name;
             RecoilDefinition withPointer = definition();
-            RecoilPlan updatedPlan = RecoilPlan.compile(withPointer, variables.registry());
-            RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(updatedPlan, variables));
+            RecoilPlan updatedPlan = RecoilPlan.compile(withPointer, RecoilVariableProviders.registry());
+            RecoilPlanFiles.save(projectName, updatedPlan);
             savedDefinition = updatedPlan.definition();
-            savedVariables = variables;
+            savedVariablePool = RecoilPlanFiles.captureVariablePool();
             message = text("Parameter preset saved · ", "已创建参数存档 · ") + name;
             return null;
         } catch (IOException | IllegalArgumentException e) {
@@ -390,10 +387,9 @@ final class RecoilEditorScreen extends Screen {
         }
         try {
             RecoilParamPreset preset = RecoilPlanFiles.loadPreset(projectName, name);
-            RecoilPlanFiles.Project merged = preset.applyTo(definition(), variables, name);
+            RecoilPlan merged = preset.applyTo(definition(), name);
             RecoilPlanFiles.save(projectName, merged);
-            RecoilPlanFiles.savePreset(projectName, name,
-                    RecoilParamPreset.capture(merged.plan().definition(), merged.variables()));
+            RecoilPlanFiles.savePreset(projectName, name, RecoilParamPreset.capture(merged.definition()));
             applyLoadedProject(merged, name);
             message = text("Loaded parameter preset · ", "已加载参数存档 · ") + name;
             return null;
@@ -402,16 +398,15 @@ final class RecoilEditorScreen extends Screen {
         }
     }
 
-    private void applyLoadedProject(RecoilPlanFiles.Project project, String presetName) {
+    private void applyLoadedProject(RecoilPlan plan, String presetName) {
         finishDrag();
         undoHistory.clear();
         List<CurveDraft> gunCurves = curveGroups.get(EditMode.GUN);
         List<CurveDraft> cameraCurves = curveGroups.get(EditMode.CAMERA);
         gunCurves.clear();
-        project.plan().definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
+        plan.definition().curves().forEach(curve -> gunCurves.add(new CurveDraft(curve)));
         cameraCurves.clear();
-        project.plan().definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
-        variables = project.variables();
+        plan.definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
         activePreset = presetName;
         for (EditMode mode : EditMode.values()) {
             List<CurveDraft> group = curveGroups.get(mode);
@@ -423,7 +418,7 @@ final class RecoilEditorScreen extends Screen {
             }
         }
         savedDefinition = definition();
-        savedVariables = variables;
+        savedVariablePool = RecoilPlanFiles.captureVariablePool();
         setEditingAxis(primaryAxis());
     }
 
@@ -433,9 +428,9 @@ final class RecoilEditorScreen extends Screen {
             RecoilPlan plan = compile();
             if (plan != null) {
                 try {
-                    RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+                    RecoilPlanFiles.save(projectName, plan);
                     savedDefinition = plan.definition();
-                    savedVariables = variables;
+                    savedVariablePool = RecoilPlanFiles.captureVariablePool();
                 } catch (IOException ignored) {
                     // Project pointer will still be saved on next manual save.
                 }
@@ -449,9 +444,9 @@ final class RecoilEditorScreen extends Screen {
             RecoilPlan plan = compile();
             if (plan != null) {
                 try {
-                    RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+                    RecoilPlanFiles.save(projectName, plan);
                     savedDefinition = plan.definition();
-                    savedVariables = variables;
+                    savedVariablePool = RecoilPlanFiles.captureVariablePool();
                 } catch (IOException ignored) {
                     // Project pointer will still be cleared on next manual save.
                 }
@@ -498,7 +493,8 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         if (panel == Panel.GlobalAliases) {
-            inspector.addChild(new RecoilAliasEditor(true, finalized, globalAliases, globalAliases, variables.registry(),
+            inspector.addChild(new RecoilAliasEditor(true, finalized, globalAliases, globalAliases,
+                    RecoilVariableProviders.registry(),
                     aliases -> globalAliases = aliases));
             return;
         }
@@ -508,7 +504,8 @@ final class RecoilEditorScreen extends Screen {
         }
         CurveDraft curve = draft();
         if (panel == Panel.LocalAliases) {
-            inspector.addChild(new RecoilAliasEditor(false, finalized, curve.aliases(), globalAliases, variables.registry(),
+            inspector.addChild(new RecoilAliasEditor(false, finalized, curve.aliases(), globalAliases,
+                    RecoilVariableProviders.registry(),
                     aliases -> curve.aliases = aliases));
             return;
         }
@@ -627,7 +624,7 @@ final class RecoilEditorScreen extends Screen {
                 }
             }
             case Coefficients -> {
-                var registry = variables.registry();
+                var registry = RecoilVariableProviders.registry();
                 var aliases = new AliasResolver(registry, curve.aliases(), globalAliases);
                 coefficient(text("Amplitude", "幅度系数"), track.amplitude, false, aliases,
                         source -> track.amplitude = source);
@@ -1444,12 +1441,13 @@ final class RecoilEditorScreen extends Screen {
     private EditState snapshot() {
         var selection = new EnumMap<Axis, BitSet>(Axis.class);
         selectedNodes.forEach((component, nodes) -> selection.put(component, (BitSet) nodes.clone()));
-        return new EditState(definition(), variables, editMode, curveIndices.get(EditMode.GUN),
+        return new EditState(definition(), RecoilPlanFiles.captureVariablePool(), editMode, curveIndices.get(EditMode.GUN),
                 curveIndices.get(EditMode.CAMERA), pivotIndex, panel, axis, nodeIndex, selection);
     }
 
     private void remember(EditState before, UIElement textField) {
-        if (before.definition().equals(definition()) && before.variables().equals(variables)) {
+        if (before.definition().equals(definition())
+                && Objects.equals(before.variablePool(), RecoilPlanFiles.captureVariablePool())) {
             return;
         }
         // Text input in one focused field is a single edit.
@@ -1480,7 +1478,7 @@ final class RecoilEditorScreen extends Screen {
         previous.definition().cameraCurves().forEach(curve -> cameraCurves.add(new CurveDraft(curve)));
         pivots.clear();
         previous.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
-        variables = previous.variables();
+        RecoilPlanFiles.loadVariablePool(previous.variablePool());
         globalAliases = previous.definition().globalAliases();
         editMode = previous.editMode();
         curveIndices.put(EditMode.GUN, previous.gunCurveIndex());
@@ -1518,7 +1516,7 @@ final class RecoilEditorScreen extends Screen {
 
     private RecoilPlan compile() {
         try {
-            RecoilPlan plan = RecoilPlan.compile(definition(), variables.registry());
+            RecoilPlan plan = RecoilPlan.compile(definition(), RecoilVariableProviders.registry());
             refreshCurves();
             return plan;
         } catch (IllegalArgumentException e) {
@@ -1578,13 +1576,13 @@ final class RecoilEditorScreen extends Screen {
             return false;
         }
         try {
-            RecoilPlanFiles.save(projectName, new RecoilPlanFiles.Project(plan, variables));
+            RecoilPlanFiles.save(projectName, plan);
             if (finalized && activePreset != null) {
                 RecoilPlanFiles.savePreset(projectName, activePreset,
-                        RecoilParamPreset.capture(plan.definition(), variables));
+                        RecoilParamPreset.capture(plan.definition()));
             }
             savedDefinition = plan.definition();
-            savedVariables = variables;
+            savedVariablePool = RecoilPlanFiles.captureVariablePool();
             setStatus(finalized && activePreset != null
                     ? text("Project saved · ", "已保存工程 · ") + projectName
                             + text(" (synced preset: ", "（已同步参数存档：") + activePreset + text(")", "）")

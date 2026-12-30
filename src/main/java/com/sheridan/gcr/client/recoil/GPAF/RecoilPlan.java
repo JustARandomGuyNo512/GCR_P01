@@ -32,7 +32,6 @@ public final class RecoilPlan {
 
     private final RecoilDefinition definition;
     private final VariableRegistry variables;
-    private final RecoilVariableProviders.ShotConfig shotConfig;
     private final List<Channel> channels;
     private final int gunChannelCount;
     private final List<Group> groups;
@@ -45,7 +44,6 @@ public final class RecoilPlan {
                        List<Integer> cameraTransformChannels, List<Group> cameraGroups) {
         this.definition = definition;
         this.variables = variables;
-        this.shotConfig = RecoilShot.configFrom(variables);
         this.channels = List.copyOf(channels);
         this.gunChannelCount = gunChannelCount;
         this.groups = List.copyOf(groups);
@@ -86,16 +84,12 @@ public final class RecoilPlan {
         return variables;
     }
 
-    RecoilVariableProviders.ShotConfig shotConfig() {
-        return shotConfig;
-    }
-
     double value(String namespace, String name) {
         return variables.get(namespace, name);
     }
 
     public static RecoilPlan compile(RecoilDefinition definition) {
-        return compile(definition, ProjectVariables.EMPTY.registry());
+        return compile(definition, RecoilVariableProviders.registry());
     }
 
     public static RecoilPlan compile(RecoilDefinition definition, VariableRegistry variables) {
