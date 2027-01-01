@@ -539,8 +539,9 @@ public final class BulletHitParticles {
      */
     @OnlyIn(Dist.CLIENT)
     private static final class BulletHoleParticle extends TextureSheetParticle {
-        private static final int SOLID_TICKS = 120; // 6 seconds at 20 TPS
-        private static final int FADE_TICKS = 40;   // 2 seconds fade-out
+        //测试，记得改回120 40
+        private static final int SOLID_TICKS = 1200; // 6 seconds at 20 TPS
+        private static final int FADE_TICKS = 400;   // 2 seconds fade-out
 
         private final Vector3f uAxis;
         private final Vector3f vAxis;

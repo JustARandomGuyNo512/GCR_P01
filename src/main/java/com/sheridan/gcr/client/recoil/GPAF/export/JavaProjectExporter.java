@@ -5,6 +5,7 @@ import com.sheridan.gcr.client.recoil.GPAF.RecoilPlan;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.alias.CompoundVariable;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -14,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -59,7 +61,11 @@ public final class JavaProjectExporter {
 
     private record AxisBinding(int channelIndex, String fieldName, String axisId, RecoilPlan.Channel channel) {}
 
+    private record VariableKey(String namespace, String variableName) {}
+
     private record AliasVar(String javaName, String transformExpr) {}
+
+    private record CompoundCode(CompoundVariable compound, int originalIndex, String javaName, String code) {}
 
     private record AxisDispatch(AxisBinding binding, String timeScaleCode, String amplitudeCode) {}
 
@@ -261,23 +267,48 @@ public final class JavaProjectExporter {
 
     private static final class ShootCodePlan {
         final List<AliasVar> aliasVars = new ArrayList<>();
+        final List<AliasVar> compoundVars = new ArrayList<>();
         final List<AxisDispatch> dispatches = new ArrayList<>();
         boolean usesMth;
         boolean usesLegacyRandom;
         boolean usesLegacyAds;
         boolean usesData;
 
+        private final VariableRegistry registry;
+        private final Set<String> usedJavaNames = new HashSet<>(RESERVED_LOCAL_NAMES);
+        private final Map<String, String> globalNameByAlias = new LinkedHashMap<>();
+        private final Map<String, String> localNameByKey = new LinkedHashMap<>();
+        private final Map<VariableKey, String> varNameByTarget = new LinkedHashMap<>();
+        private final Map<VariableKey, AliasDefinition> globalAliasByTarget = new LinkedHashMap<>();
+
         ShootCodePlan(RecoilPlan plan, List<AxisBinding> axes) {
-            VariableRegistry registry = plan.variables();
+            this.registry = plan.variables();
             AliasScope globalScope = plan.definition().globalAliases();
-            var usedJavaNames = new HashSet<>(RESERVED_LOCAL_NAMES);
-            var globalNameByAlias = new LinkedHashMap<String, String>();
-            var localNameByKey = new LinkedHashMap<String, String>();
+            List<CompoundVariable> allCompounds = plan.definition().compoundVariables();
+            var compoundsByName = new LinkedHashMap<String, CompoundVariable>();
+            var originalIndexByName = new HashMap<String, Integer>();
+            for (int i = 0; i < allCompounds.size(); i++) {
+                CompoundVariable compound = allCompounds.get(i);
+                compoundsByName.put(compound.name(), compound);
+                originalIndexByName.put(compound.name(), i);
+            }
+            for (AliasDefinition alias : globalScope.definitions()) {
+                globalAliasByTarget.putIfAbsent(new VariableKey(alias.namespace(), alias.variableName()), alias);
+            }
+
+            var compoundNameByAlias = new LinkedHashMap<String, String>();
+            var referencedCompounds = new ArrayList<CompoundVariable>();
+            java.util.function.Function<CompoundVariable, String> compoundNamer = compound ->
+                    compoundNameByAlias.computeIfAbsent(compound.name(), ignored -> {
+                        String unique = uniqueJavaName(compound.name(), usedJavaNames);
+                        referencedCompounds.add(compound);
+                        return unique;
+                    });
 
             for (AxisBinding binding : axes) {
                 RecoilPlan.Channel ch = binding.channel();
                 AliasScope localScope = ch.localAliases();
-                var resolver = new AliasResolver(registry, localScope, globalScope);
+                var resolver = new AliasResolver(registry, localScope, globalScope, allCompounds);
 
                 java.util.function.Function<AliasDefinition, String> namer = alias -> {
                     boolean isLocal = localScope.find(alias.name()) != null;
@@ -294,20 +325,12 @@ public final class JavaProjectExporter {
                             return unique;
                         });
                     }
-                    return globalNameByAlias.computeIfAbsent(alias.name(), ignored -> {
-                        String unique = uniqueJavaName(alias.name(), usedJavaNames);
-                        String expr = registry.transform(alias.namespace(), alias.variableName());
-                        if (expr.contains("data.")) {
-                            usesData = true;
-                        }
-                        aliasVars.add(new AliasVar(unique, expr));
-                        return unique;
-                    });
+                    return resolveGlobalAlias(alias);
                 };
 
                 AxisCurve track = ch.track();
                 String tsSource = Objects.requireNonNullElse(track.coefficients().timeScale(), "1");
-                var tsResult = JavaExpressionTranslator.translate(tsSource, resolver, registry, namer);
+                var tsResult = JavaExpressionTranslator.translate(tsSource, resolver, registry, namer, compoundNamer);
                 usesMth |= tsResult.usesMth();
 
                 String ampCode;
@@ -315,13 +338,67 @@ public final class JavaProjectExporter {
                 if (ampSource == null) {
                     ampCode = legacyAmplitudeCode(track.variables());
                 } else {
-                    var ampResult = JavaExpressionTranslator.translate(ampSource, resolver, registry, namer);
+                    var ampResult = JavaExpressionTranslator.translate(ampSource, resolver, registry, namer, compoundNamer);
                     usesMth |= ampResult.usesMth();
                     ampCode = ampResult.javaCode();
                 }
 
                 dispatches.add(new AxisDispatch(binding, tsResult.javaCode(), ampCode));
             }
+
+            // Translate referenced compound variables (including transitive dependencies) and emit in ascending order.
+            var translatedCompounds = new ArrayList<CompoundCode>();
+            for (int i = 0; i < referencedCompounds.size(); i++) {
+                CompoundVariable compound = referencedCompounds.get(i);
+                var result = JavaExpressionTranslator.translateCompound(
+                        compound.expression(), globalScope, registry, compoundsByName, compound.order(),
+                        this::resolveGlobalAlias, this::resolveDirectVariable, compoundNamer);
+                usesMth |= result.usesMth();
+                translatedCompounds.add(new CompoundCode(
+                        compound,
+                        originalIndexByName.getOrDefault(compound.name(), i),
+                        compoundNameByAlias.get(compound.name()),
+                        result.javaCode()));
+            }
+            translatedCompounds.sort(Comparator.comparingInt((CompoundCode c) -> c.compound().order())
+                    .thenComparingInt(CompoundCode::originalIndex));
+            for (CompoundCode translated : translatedCompounds) {
+                compoundVars.add(new AliasVar(translated.javaName(), translated.code()));
+            }
+        }
+
+        private String resolveGlobalAlias(AliasDefinition alias) {
+            String javaName = globalNameByAlias.computeIfAbsent(alias.name(), ignored -> {
+                String unique = uniqueJavaName(alias.name(), usedJavaNames);
+                String expr = registry.transform(alias.namespace(), alias.variableName());
+                if (expr.contains("data.")) {
+                    usesData = true;
+                }
+                aliasVars.add(new AliasVar(unique, expr));
+                return unique;
+            });
+            varNameByTarget.putIfAbsent(new VariableKey(alias.namespace(), alias.variableName()), javaName);
+            return javaName;
+        }
+
+        private String resolveDirectVariable(String namespace, String variableName) {
+            var key = new VariableKey(namespace, variableName);
+            String cached = varNameByTarget.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            AliasDefinition globalAlias = globalAliasByTarget.get(key);
+            if (globalAlias != null) {
+                return resolveGlobalAlias(globalAlias);
+            }
+            String unique = uniqueJavaName(sanitizeIdent(variableName), usedJavaNames);
+            String expr = registry.transform(namespace, variableName);
+            if (expr.contains("data.")) {
+                usesData = true;
+            }
+            aliasVars.add(new AliasVar(unique, expr));
+            varNameByTarget.put(key, unique);
+            return unique;
         }
 
         private String legacyAmplitudeCode(Variables vars) {
@@ -519,6 +596,12 @@ public final class JavaProjectExporter {
         if (!shootPlan.aliasVars.isEmpty()) {
             sb.append("\n");
             for (AliasVar var : shootPlan.aliasVars) {
+                sb.append("        double ").append(var.javaName()).append(" = ").append(var.transformExpr()).append(";\n");
+            }
+        }
+        if (!shootPlan.compoundVars.isEmpty()) {
+            sb.append("\n");
+            for (AliasVar var : shootPlan.compoundVars) {
                 sb.append("        double ").append(var.javaName()).append(" = ").append(var.transformExpr()).append(";\n");
             }
         }
@@ -838,6 +921,12 @@ public final class JavaProjectExporter {
         }
         if (!shootPlan.aliasVars.isEmpty()) {
             for (AliasVar var : shootPlan.aliasVars) {
+                sb.append("        double ").append(var.javaName()).append(" = ").append(var.transformExpr()).append(";\n");
+            }
+            sb.append("\n");
+        }
+        if (!shootPlan.compoundVars.isEmpty()) {
+            for (AliasVar var : shootPlan.compoundVars) {
                 sb.append("        double ").append(var.javaName()).append(" = ").append(var.transformExpr()).append(";\n");
             }
             sb.append("\n");

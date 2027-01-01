@@ -1,4 +1,4 @@
-package com.sheridan.gcr.client.recoil.test5;
+package com.sheridan.gcr.client.recoil.assault;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @OnlyIn(Dist.CLIENT)
-public class Test5RecoilCameraHandler implements IRecoilCameraHandler {
+public class AssaultRecoilCameraHandler implements IRecoilCameraHandler {
     private final IRecoilCameraHandler previous;
     private final Vector2f trans = new Vector2f();
     private volatile boolean clearPending;
@@ -43,7 +43,7 @@ public class Test5RecoilCameraHandler implements IRecoilCameraHandler {
         rz9
     };
 
-    public Test5RecoilCameraHandler(IRecoilCameraHandler previous) {
+    public AssaultRecoilCameraHandler(IRecoilCameraHandler previous) {
         this.previous = previous;
         for (ExportedAxis axis : allAxes) {
             events.put(axis, List.of());
@@ -69,19 +69,29 @@ public class Test5RecoilCameraHandler implements IRecoilCameraHandler {
         double noisex2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX2.value;
         double noisey2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY2.value;
         double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.recoilRandHeat.value;
-        double rand2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand2.value;
-        double rand1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand1.value;
-        double rand3 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand3.value;
+        double rand8 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand8.value;
+        double rand6 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand6.value;
+        double rand7 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand7.value;
+        double recoil = com.sheridan.gcr.Client.WEAPON_STATUS.getImpulse();
+        double control = com.sheridan.gcr.Client.WEAPON_STATUS.getRecoilControl();
+        double stable = com.sheridan.gcr.Client.WEAPON_STATUS.getStability();
 
-        rx1.dispatch(events, rx1.createEvent(now, interval, 1, noisex1 * (0.2 + ads * 0.25)));
-        ry2.dispatch(events, ry2.createEvent(now, interval, 1, noisey1 * (0.1 + ads * 0.15)));
-        rx3.dispatch(events, rx3.createEvent(now, interval, 1, noisex2 * 0.3));
-        ry4.dispatch(events, ry4.createEvent(now, interval, 1, noisey2 * (0.15 + ads * 0.2)));
-        rx5.dispatch(events, rx5.createEvent(now, interval, 1, 0.25 + Math.max(ads, r_heat1) * 0.5 + ads * 0.35));
+        double stable_factor = Math.max((-0.6) * (stable - 1) + 1 + 0.2, 1 / (stable - (-10)));
+        double control_factor = Math.max((-0.7) * (control - 1) + 1 + 0.2, 1 / (control - (-10)));
+        double pitch = recoil * 0.9 + control_factor * 0.1;
+        double sway_slow = recoil * 0.2 + control_factor * 0.6 + stable_factor * 0.2;
+        double sway_fast = stable_factor * 0.6 + control_factor * 0.25 + recoil * 0.15;
+        double cam_shake = recoil * 0.5 + stable_factor * 0.25 + control_factor * 0.25;
+
+        rx1.dispatch(events, rx1.createEvent(now, interval, 1, noisex1 * 0.2 * (1 - ads) * sway_slow));
+        ry2.dispatch(events, ry2.createEvent(now, interval, 1, noisey1 * (0.1 + ads * 0.15) * sway_slow));
+        rx3.dispatch(events, rx3.createEvent(now, interval, 1, noisex2 * 0.3 * (1 - ads) * sway_fast));
+        ry4.dispatch(events, ry4.createEvent(now, interval, 1, noisey2 * (0.15 + ads * 0.2) * sway_fast));
+        rx5.dispatch(events, rx5.createEvent(now, interval, 1, (0.25 + Math.max(ads, r_heat1) * 0.5 + ads * 0.25) * pitch));
         tz6.dispatch(events, tz6.createEvent(now, interval, 1, ads * ads));
-        rx7.dispatch(events, rx7.createEvent(now, interval, 1, rand2 - 0.5));
-        ry8.dispatch(events, ry8.createEvent(now, interval, 1, rand1 - 0.5 + rand3 - 0.5));
-        rz9.dispatch(events, rz9.createEvent(now, interval, 1, 0.5 + rand2 - 0.25 + rand3 - 0.25));
+        rx7.dispatch(events, rx7.createEvent(now, interval, 1, (rand8 - 0.5) * cam_shake));
+        ry8.dispatch(events, ry8.createEvent(now, interval, 1, (rand6 - 0.5) * 2 * cam_shake));
+        rz9.dispatch(events, rz9.createEvent(now, interval, 1, (1 + rand7 * 0.5 - 0.5) * Math.sqrt(recoil) * cam_shake));
     }
 
     public void onGunEquip() {

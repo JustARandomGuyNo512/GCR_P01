@@ -92,12 +92,12 @@
             "value": 0.0
           },
           {
-            "time": 0.084872775,
-            "value": -0.0069518513
+            "time": 0.07951392,
+            "value": -0.008507082
           },
           {
-            "time": 0.35181502,
-            "value": 0.005988737
+            "time": 0.3303796,
+            "value": 0.008321618
           },
           {
             "time": 0.5956786,
@@ -136,19 +136,19 @@
             "value": 0.0
           },
           {
-            "time": 0.057987496,
-            "value": 0.1522725
+            "time": 0.05920217,
+            "value": 0.19295879
           },
           {
-            "time": 0.13014024,
-            "value": 0.14058779
+            "time": 0.15025379,
+            "value": 0.17417906
           },
           {
-            "time": 0.27875522,
-            "value": -0.008023547
+            "time": 0.2862576,
+            "value": -0.009439436
           },
           {
-            "time": 0.46499193,
+            "time": 0.5105421,
             "value": 0.0
           }
         ],
@@ -171,7 +171,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(0.9 + \nrand1*0.1 + \nrand3*0.1) * \n(1 - ads*\n(0.6 + 0.2 * is_scope))",
+          "amplitude": "(0.9+rand1*0.2)* \n(1-\nads*(0.6+0.2*is_scope)\n)*hip_pitch",
           "timeScale": "1*(1-ads*0.5)"
         }
       },
@@ -413,18 +413,18 @@
           },
           {
             "time": 0.032170046,
-            "value": -0.07918224
+            "value": -0.0858852
           },
           {
-            "time": 0.10928318,
-            "value": 1.7890087
+            "time": 0.12728253,
+            "value": 2.2724268
           },
           {
-            "time": 0.36510247,
-            "value": -0.14222151
+            "time": 0.38053095,
+            "value": -0.16110374
           },
           {
-            "time": 0.49,
+            "time": 0.51057136,
             "value": 0.0
           }
         ],
@@ -452,7 +452,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "(0.9 + rand1*0.2) *\n(r_heat1 * 0.3 + 0.7)\n* (1 - ads)",
+          "amplitude": "(0.9+rand2*0.2) *\n(r_heat1*0.3+0.7)\n* (1-ads)\n* hip_pitch",
           "timeScale": "1"
         }
       },
@@ -548,23 +548,27 @@
             "value": 0.0
           },
           {
-            "time": 0.014310799,
-            "value": 0.016972482
+            "time": 0.012407963,
+            "value": 0.027308622
           },
           {
-            "time": 0.029705273,
-            "value": -0.013795966
+            "time": 0.029834308,
+            "value": -0.015633538
           },
           {
-            "time": 0.053111613,
-            "value": 0.009699943
+            "time": 0.054289687,
+            "value": 0.013375108
           },
           {
-            "time": 0.078733936,
-            "value": -0.0065234234
+            "time": 0.07730788,
+            "value": -0.009463541
           },
           {
-            "time": 0.12236113,
+            "time": 0.11628528,
+            "value": 0.0033535818
+          },
+          {
+            "time": 0.14932944,
             "value": 0.0
           }
         ],
@@ -635,11 +639,11 @@
             "value": 0.0
           },
           {
-            "time": 0.03437208,
-            "value": 0.12543656
+            "time": 0.024598561,
+            "value": 0.12546474
           },
           {
-            "time": 0.10098612,
+            "time": 0.105389275,
             "value": 0.0
           }
         ],
@@ -798,16 +802,16 @@
             "value": 0.0
           },
           {
-            "time": 0.027590677,
-            "value": 0.028157232
+            "time": 0.02358625,
+            "value": 0.034164764
           },
           {
-            "time": 0.117917426,
-            "value": -0.008492932
+            "time": 0.11024228,
+            "value": -0.009235833
           },
           {
-            "time": 0.20770514,
-            "value": 0.0058997488
+            "time": 0.19469076,
+            "value": 0.008404807
           },
           {
             "time": 0.34775287,
@@ -996,27 +1000,31 @@
             "value": 0.0
           },
           {
-            "time": 0.026430195,
-            "value": -5.211277
+            "time": 0.036710046,
+            "value": -6.0573435
           },
           {
-            "time": 0.11377227,
-            "value": 4.770585
+            "time": 0.12402895,
+            "value": 5.798204
           },
           {
-            "time": 0.20111436,
-            "value": -2.9614792
+            "time": 0.21072999,
+            "value": -3.7212574
           },
           {
-            "time": 0.31730336,
-            "value": 1.615696
+            "time": 0.3179444,
+            "value": 2.0380569
           },
           {
-            "time": 0.416983,
-            "value": -0.9039238
+            "time": 0.41798466,
+            "value": -0.99431753
           },
           {
-            "time": 0.6680341,
+            "time": 0.5805293,
+            "value": 0.27510935
+          },
+          {
+            "time": 0.76519215,
             "value": 0.0
           }
         ],
@@ -1044,7 +1052,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads*0.85)",
+          "amplitude": "(0.8+(rand3*0.4))*\n(1-ads*0.85)",
           "timeScale": "1-ads*0.4"
         }
       }
@@ -1096,15 +1104,15 @@
           },
           {
             "time": 0.032884914,
-            "value": -0.020430822
+            "value": -0.022473905
           },
           {
             "time": 0.0715103,
-            "value": 0.0016099011
+            "value": 0.0017708912
           },
           {
             "time": 0.12371114,
-            "value": -7.181162E-4
+            "value": -7.899278E-4
           },
           {
             "time": 0.16841725,
@@ -1178,23 +1186,23 @@
             "value": 0.0
           },
           {
-            "time": 0.010420774,
-            "value": 0.38403004
+            "time": 0.008804648,
+            "value": 0.4170181
           },
           {
-            "time": 0.030299112,
-            "value": 0.47535998
+            "time": 0.030097097,
+            "value": 0.52248585
           },
           {
-            "time": 0.058434263,
-            "value": -0.13560224
+            "time": 0.066514894,
+            "value": -0.13795848
           },
           {
-            "time": 0.0947825,
-            "value": 0.101086415
+            "time": 0.102055065,
+            "value": 0.10815522
           },
           {
-            "time": 0.16841725,
+            "time": 0.18175027,
             "value": 0.0
           }
         ],
@@ -1370,16 +1378,16 @@
             "value": 0.0
           },
           {
-            "time": 0.06386533,
-            "value": -0.0011903998
+            "time": 0.05761103,
+            "value": -0.0011969152
           },
           {
-            "time": 0.29348746,
-            "value": 0.009588084
+            "time": 0.27293763,
+            "value": 0.006912418
           },
           {
             "time": 0.57046354,
-            "value": -0.002408132
+            "value": -0.0021407276
           },
           {
             "time": 0.9310911,
@@ -1405,7 +1413,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "1-ads",
+          "amplitude": "(1-ads)\n*pitch",
           "timeScale": "1"
         }
       },
@@ -1618,7 +1626,7 @@
         "order": 60,
         "pivotWeights": [],
         "interpolation": "SMOOTH",
-        "eventPolicy": "SINGLE",
+        "eventPolicy": "QUEUE",
         "decayPerSecond": 0.0,
         "timing": {
           "mapping": "NATIVE",
@@ -1685,19 +1693,19 @@
             "value": 0.0
           },
           {
-            "time": 0.013334211,
-            "value": 0.25224158
+            "time": 0.01200079,
+            "value": 0.27746576
           },
           {
-            "time": 0.055555012,
-            "value": -0.14173055
+            "time": 0.04999951,
+            "value": -0.15590361
           },
           {
-            "time": 0.100926615,
-            "value": 0.14326406
+            "time": 0.090833955,
+            "value": 0.15947546
           },
           {
-            "time": 0.21861838,
+            "time": 0.21226442,
             "value": 0.0
           }
         ],
@@ -1729,7 +1737,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(rand3 * 2 - 1) *\n(1-ads*0.9)",
+          "amplitude": "(rand4*2-1)*\n(1-ads*0.9)",
           "timeScale": "sqrt(rpm)"
         }
       },
@@ -1742,19 +1750,19 @@
             "value": 0.0
           },
           {
-            "time": 0.014804587,
-            "value": -0.23485124
+            "time": 0.0133241275,
+            "value": -0.25833637
           },
           {
-            "time": 0.05597512,
-            "value": 0.18956423
+            "time": 0.050377607,
+            "value": 0.20852065
           },
           {
-            "time": 0.100086406,
-            "value": -0.08595611
+            "time": 0.090077765,
+            "value": -0.09455173
           },
           {
-            "time": 0.2188981,
+            "time": 0.21325463,
             "value": 0.0
           }
         ],
@@ -1970,11 +1978,11 @@
             "value": 0.0
           },
           {
-            "time": 0.14531347,
-            "value": -0.5
+            "time": 0.175,
+            "value": -0.65999997
           },
           {
-            "time": 0.6107235,
+            "time": 0.7328682,
             "value": 0.0
           }
         ],
@@ -2006,7 +2014,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisex1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n* pitch1",
+          "amplitude": "noisex1*1.5*\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n*hip_sway_slow",
           "timeScale": "1"
         }
       },
@@ -2019,11 +2027,11 @@
             "value": 0.0
           },
           {
-            "time": 0.14743897,
-            "value": 0.5
+            "time": 0.175,
+            "value": 0.66
           },
           {
-            "time": 0.61171335,
+            "time": 0.73405606,
             "value": 0.0
           }
         ],
@@ -2055,7 +2063,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n* yaw1",
+          "amplitude": "noisey1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n*hip_sway_slow",
           "timeScale": "1"
         }
       },
@@ -2236,11 +2244,11 @@
             "value": 0.0
           },
           {
-            "time": 0.017991804,
-            "value": -0.46166664
+            "time": 0.0229338,
+            "value": -0.5742
           },
           {
-            "time": 0.11303704,
+            "time": 0.1435603,
             "value": 0.0
           }
         ],
@@ -2268,7 +2276,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisex2*2 *\n(1-ads)",
+          "amplitude": "noisex2*2 *\n(1-ads)\n*hip_sway_fast",
           "timeScale": "1"
         }
       },
@@ -2281,11 +2289,11 @@
             "value": 0.0
           },
           {
-            "time": 0.017641393,
-            "value": 0.45
+            "time": 0.022933811,
+            "value": 0.57419133
           },
           {
-            "time": 0.113156766,
+            "time": 0.14286898,
             "value": 0.0
           }
         ],
@@ -2313,7 +2321,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey2*2 * \n(1-ads)",
+          "amplitude": "noisey2*2 * \n(1-ads)\n*hip_sway_fast",
           "timeScale": "1"
         }
       },
@@ -2374,11 +2382,11 @@
             "value": 0.0
           },
           {
-            "time": 0.25,
-            "value": 0.0135
+            "time": 0.23624998,
+            "value": 0.012672671
           },
           {
-            "time": 0.5,
+            "time": 0.47249997,
             "value": 0.0
           }
         ],
@@ -2401,7 +2409,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(-noisey1*0.4 + \n-noisey2*0.5) *\n(1- ads * 0.8)",
+          "amplitude": "(-noisey1*0.4 + \n-noisey2*0.5) *\n(1- ads * 0.8)\n*offset_sway",
           "timeScale": "1 - ads*0.5"
         }
       },
@@ -2414,11 +2422,11 @@
             "value": 0.0
           },
           {
-            "time": 0.25,
-            "value": 0.0135
+            "time": 0.23624998,
+            "value": 0.0127575
           },
           {
-            "time": 0.50083333,
+            "time": 0.47328746,
             "value": 0.0
           }
         ],
@@ -2441,7 +2449,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(-noisex1*0.7 +\n-noisex2*0.4) *\n(1 - ads * 0.8)",
+          "amplitude": "(-noisex1*0.7 +\n-noisex2*0.4) *\n(1 - ads * 0.8)\n*offset_sway",
           "timeScale": "1 - ads*0.5"
         }
       },
@@ -2526,7 +2534,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "1",
+          "amplitude": "offset_sway",
           "timeScale": "1"
         }
       },
@@ -2571,7 +2579,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "1",
+          "amplitude": "offset_sway",
           "timeScale": "1"
         }
       },
@@ -2754,11 +2762,11 @@
             "value": 0.0
           },
           {
-            "time": 0.030092867,
-            "value": 0.21395122
+            "time": 0.028668435,
+            "value": 0.2610771
           },
           {
-            "time": 0.10780635,
+            "time": 0.11065521,
             "value": 0.0
           }
         ],
@@ -2786,7 +2794,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisex1*\n(0.2 + ads*0.25)",
+          "amplitude": "noisex1*0.2*(1-ads)\n*sway_slow",
           "timeScale": "1"
         }
       },
@@ -2799,11 +2807,11 @@
             "value": 0.0
           },
           {
-            "time": 0.030445607,
-            "value": 0.2168966
+            "time": 0.028373705,
+            "value": 0.26402247
           },
           {
-            "time": 0.10795693,
+            "time": 0.110805795,
             "value": 0.0
           }
         ],
@@ -2831,7 +2839,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisey1*\n(0.1+ads*0.15)",
+          "amplitude": "noisey1*\n(0.1+ads*0.15)\n*sway_slow",
           "timeScale": "1"
         }
       },
@@ -3014,7 +3022,7 @@
           },
           {
             "time": 0.008833169,
-            "value": 0.23939931
+            "value": 0.29241592
           },
           {
             "time": 0.081846796,
@@ -3045,7 +3053,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisex2*0.3",
+          "amplitude": "noisex2*0.3\n*(1-ads)\n*sway_fast",
           "timeScale": "1"
         }
       },
@@ -3059,7 +3067,7 @@
           },
           {
             "time": 0.008895145,
-            "value": 0.24430983
+            "value": 0.29438096
           },
           {
             "time": 0.082429506,
@@ -3090,7 +3098,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "noisey2*\n(0.15 + ads*0.2)",
+          "amplitude": "noisey2*\n(0.15 + ads*0.2)\n*sway_fast",
           "timeScale": "1"
         }
       },
@@ -3272,11 +3280,11 @@
             "value": 0.0
           },
           {
-            "time": 0.016813677,
-            "value": 0.39297065
+            "time": 0.017490856,
+            "value": 0.6243136
           },
           {
-            "time": 0.056455415,
+            "time": 0.069660425,
             "value": 0.0
           }
         ],
@@ -3304,7 +3312,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "0.25 + \nmax(ads, r_heat1) \n* 0.5\n+ads*0.35",
+          "amplitude": "(0.25 + \nmax(ads, r_heat1) * 0.5\n+ads*0.25)\n* pitch",
           "timeScale": "1"
         }
       },
@@ -3531,19 +3539,19 @@
             "value": 0.0
           },
           {
-            "time": 0.026064001,
-            "value": -0.2148938
+            "time": 0.031276803,
+            "value": -0.25787258
           },
           {
-            "time": 0.09174738,
-            "value": 0.14137757
+            "time": 0.110096864,
+            "value": 0.16965309
           },
           {
-            "time": 0.16587801,
-            "value": -0.053723402
+            "time": 0.19905363,
+            "value": -0.064468086
           },
           {
-            "time": 0.33250868,
+            "time": 0.39901045,
             "value": 0.0
           }
         ],
@@ -3571,7 +3579,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "rand2-0.5",
+          "amplitude": "(rand8-0.5)\n*cam_shake",
           "timeScale": "1"
         }
       },
@@ -3584,23 +3592,23 @@
             "value": 0.0
           },
           {
-            "time": 0.01970611,
-            "value": 0.4949204
+            "time": 0.023647333,
+            "value": 0.5939045
           },
           {
-            "time": 0.06058119,
-            "value": -0.22284664
+            "time": 0.07269743,
+            "value": -0.26741597
           },
           {
-            "time": 0.09515004,
-            "value": 0.27833703
+            "time": 0.11418005,
+            "value": 0.33400446
           },
           {
-            "time": 0.16161034,
-            "value": -0.115311116
+            "time": 0.19393241,
+            "value": -0.13837335
           },
           {
-            "time": 0.33354586,
+            "time": 0.40025505,
             "value": 0.0
           }
         ],
@@ -3628,7 +3636,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "rand1-0.5 + \nrand3-0.5",
+          "amplitude": "(rand6-0.5)*2\n*cam_shake",
           "timeScale": "1"
         }
       },
@@ -3641,23 +3649,23 @@
             "value": 0.0
           },
           {
-            "time": 0.03439051,
-            "value": 0.7104219
+            "time": 0.041268613,
+            "value": 0.85250634
           },
           {
-            "time": 0.117403634,
-            "value": -0.28805685
+            "time": 0.14088437,
+            "value": -0.34566823
           },
           {
-            "time": 0.20447287,
-            "value": 0.2424035
+            "time": 0.24536745,
+            "value": 0.29088423
           },
           {
-            "time": 0.305102,
-            "value": -0.08615196
+            "time": 0.3661224,
+            "value": -0.10338236
           },
           {
-            "time": 0.47843164,
+            "time": 0.574118,
             "value": 0.0
           }
         ],
@@ -3685,7 +3693,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "0.5 + rand2-0.25 +\nrand3-0.25",
+          "amplitude": "(1+rand7*0.5-0.5)\n*sqrt(recoil)\n*cam_shake",
           "timeScale": "1"
         }
       },
@@ -3744,16 +3752,6 @@
       "variableName": "adsProgress"
     },
     {
-      "name": "yaw1",
-      "namespace": "PARAM",
-      "variableName": "recoil_rand_yaw1"
-    },
-    {
-      "name": "pitch1",
-      "namespace": "PARAM",
-      "variableName": "recoil_rand_pitch1"
-    },
-    {
       "name": "is_scope",
       "namespace": "GCR",
       "variableName": "isUsingScope"
@@ -3777,45 +3775,168 @@
       "name": "dynamic",
       "namespace": "GCR",
       "variableName": "playerDynamicFactor"
+    },
+    {
+      "name": "rand4",
+      "namespace": "GCR",
+      "variableName": "shotRand4"
+    },
+    {
+      "name": "rand5",
+      "namespace": "GCR",
+      "variableName": "shotRand5"
+    },
+    {
+      "name": "comp_s",
+      "namespace": "INLINE",
+      "variableName": "stable_comp"
+    },
+    {
+      "name": "s_k",
+      "namespace": "INLINE",
+      "variableName": "stable_k"
+    },
+    {
+      "name": "s_b",
+      "namespace": "INLINE",
+      "variableName": "stable_b"
+    },
+    {
+      "name": "s_c",
+      "namespace": "INLINE",
+      "variableName": "stable_c"
+    },
+    {
+      "name": "c_k",
+      "namespace": "INLINE",
+      "variableName": "control_k"
+    },
+    {
+      "name": "c_b",
+      "namespace": "INLINE",
+      "variableName": "control_b"
+    },
+    {
+      "name": "c_c",
+      "namespace": "INLINE",
+      "variableName": "control_c"
+    },
+    {
+      "name": "rand6",
+      "namespace": "GCR",
+      "variableName": "shotRand6"
+    },
+    {
+      "name": "rand7",
+      "namespace": "GCR",
+      "variableName": "shotRand7"
+    },
+    {
+      "name": "rand8",
+      "namespace": "GCR",
+      "variableName": "shotRand8"
     }
   ],
-  "finalized": false,
+  "compoundVariables": [
+    {
+      "name": "stable_factor",
+      "expression": "max(-s_k*(stable-1)+1+s_b,\n1/(stable-s_c))",
+      "order": 0
+    },
+    {
+      "name": "control_factor",
+      "expression": "max(-c_k*(control-1)+1+s_b,\n1/(control-c_c))",
+      "order": 1
+    },
+    {
+      "name": "pitch",
+      "expression": "recoil*0.9\n+control_factor*0.1",
+      "order": 2
+    },
+    {
+      "name": "sway_slow",
+      "expression": "recoil*0.2+\ncontrol_factor*0.6+\nstable_factor*0.2",
+      "order": 3
+    },
+    {
+      "name": "sway_fast",
+      "expression": "stable_factor*0.6+\ncontrol_factor*0.25+\nrecoil*0.15",
+      "order": 4
+    },
+    {
+      "name": "cam_shake",
+      "expression": "recoil*0.5+\nstable_factor*0.25+\ncontrol_factor*0.25",
+      "order": 5
+    },
+    {
+      "name": "offset_sway",
+      "expression": "pow(sway_slow*0.7 + sway_fast*0.3,0.65) ",
+      "order": 6
+    },
+    {
+      "name": "hip_pitch",
+      "expression": "sqrt(pitch)",
+      "order": 7
+    },
+    {
+      "name": "hip_sway_slow",
+      "expression": "pow(sway_slow,0.75)",
+      "order": 8
+    },
+    {
+      "name": "hip_sway_fast",
+      "expression": "sqrt(sway_fast)",
+      "order": 9
+    }
+  ],
+  "finalized": true,
+  "activePreset": "mcx_spear",
   "variablePool": {
-    "inline": [],
-    "params": [
+    "inline": [
       {
-        "definition": {
-          "name": "recoil_rand_yaw1",
-          "description": "",
-          "defaultValue": 1.0,
-          "source": "PARAM"
-        }
+        "name": "stable_k",
+        "description": "",
+        "defaultValue": 0.6,
+        "source": "INLINE"
       },
       {
-        "definition": {
-          "name": "recoil_rand_pitch1",
-          "description": "",
-          "defaultValue": 1.0,
-          "source": "PARAM"
-        }
+        "name": "stable_b",
+        "description": "",
+        "defaultValue": 0.2,
+        "source": "INLINE"
       },
       {
-        "definition": {
-          "name": "recoil_rand_yaw2",
-          "description": "",
-          "defaultValue": 1.0,
-          "source": "PARAM"
-        }
+        "name": "control_k",
+        "description": "",
+        "defaultValue": 0.7,
+        "source": "INLINE"
       },
       {
-        "definition": {
-          "name": "recoil_rand_ptich2",
-          "description": "",
-          "defaultValue": 1.0,
-          "source": "PARAM"
-        }
+        "name": "control_b",
+        "description": "",
+        "defaultValue": 0.25,
+        "source": "INLINE"
+      },
+      {
+        "name": "stable_c",
+        "description": "",
+        "defaultValue": -10.0,
+        "source": "INLINE"
+      },
+      {
+        "name": "control_c",
+        "description": "",
+        "defaultValue": -10.0,
+        "source": "INLINE"
       }
     ],
-    "data": {}
+    "params": [],
+    "data": {
+      "X1HZ": 3.5,
+      "Y1HZ": 4.0,
+      "X2HZ": 7.0,
+      "Y2HZ": 8.0,
+      "randHeatInc": 0.09
+    }
   }
 }

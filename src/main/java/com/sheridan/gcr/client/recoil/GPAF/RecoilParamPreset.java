@@ -126,6 +126,7 @@ record RecoilParamPreset(int version,
                 updatedGunCurves,
                 updatedCameraCurves,
                 baseDefinition.globalAliases(),
+                baseDefinition.compoundVariables(),
                 baseDefinition.finalized(),
                 presetName
         );

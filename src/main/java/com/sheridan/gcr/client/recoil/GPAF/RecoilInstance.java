@@ -1,6 +1,5 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
-import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
 import org.joml.Vector2f;
 
@@ -69,9 +68,33 @@ public final class RecoilInstance {
         var next = new ArrayList<List<Event>>(channels.size());
         var random = new Random(seed);
         var values = new HashMap<VariableKey, Double>();
-        ToDoubleFunction<AliasDefinition> variableValue = alias -> values.computeIfAbsent(
-                new VariableKey(alias.namespace(), alias.variableName()),
-                key -> plan.value(key.namespace(), key.name()));
+        var compoundValues = new HashMap<String, Double>();
+        ToDoubleFunction<NumericExpression.Reference> variableValue = new ToDoubleFunction<>() {
+            @Override
+            public double applyAsDouble(NumericExpression.Reference ref) {
+                return switch (ref) {
+                    case NumericExpression.Reference.Variable v -> {
+                        var key = new VariableKey(v.namespace(), v.variableName());
+                        Double cached = values.get(key);
+                        if (cached != null) {
+                            yield cached;
+                        }
+                        double computed = plan.value(key.namespace(), key.name());
+                        values.put(key, computed);
+                        yield computed;
+                    }
+                    case NumericExpression.Reference.Compound c -> {
+                        Double cached = compoundValues.get(c.name());
+                        if (cached != null) {
+                            yield cached;
+                        }
+                        double computed = plan.compoundExpression(c.name()).evaluate(this);
+                        compoundValues.put(c.name(), computed);
+                        yield computed;
+                    }
+                };
+            }
+        };
         for (int i = 0; i < channels.size(); i++) {
             boolean camera = plan.isCameraChannel(i);
             if ((camera && !triggerCamera) || (!camera && !triggerGun)) {
@@ -100,7 +123,7 @@ public final class RecoilInstance {
     }
 
     private static Event newEvent(RecoilPlan.Channel channel, long now, double interval, float ads, Random random,
-                                  ToDoubleFunction<AliasDefinition> values) {
+                                  ToDoubleFunction<NumericExpression.Reference> values) {
         AxisCurve track = channel.track();
         Timing timing = track.timing();
         double active = timing.activeEnd();
@@ -123,7 +146,7 @@ public final class RecoilInstance {
         return new Event(now, active * timeScale, duration * timeScale, timeScale, gain);
     }
 
-    private static double evaluate(NumericExpression expression, ToDoubleFunction<AliasDefinition> values,
+    private static double evaluate(NumericExpression expression, ToDoubleFunction<NumericExpression.Reference> values,
                                    boolean timeScale) {
         try {
             return RecoilPlan.validateCoefficient(expression.evaluate(values), timeScale);

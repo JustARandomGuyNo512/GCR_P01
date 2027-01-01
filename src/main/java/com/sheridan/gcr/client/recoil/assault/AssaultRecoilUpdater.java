@@ -1,4 +1,4 @@
-package com.sheridan.gcr.client.recoil.test5;
+package com.sheridan.gcr.client.recoil.assault;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sheridan.gcr.client.model.modular.IGunModel;
@@ -25,12 +25,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider;
-
 @OnlyIn(Dist.CLIENT)
-public class Test5RecoilUpdater implements IRecoilUpdater {
+public class AssaultRecoilUpdater implements IRecoilUpdater {
     private final IRecoilUpdater previous;
-    private final Test5RecoilCameraHandler cameraHandler;
+    private final AssaultRecoilCameraHandler cameraHandler;
     private final Quaternionf renderRotation = new Quaternionf();
     private final Vector2f cameraStep = new Vector2f();
     private final Map<ExportedAxis, List<ExportedEvent>> events = new ConcurrentHashMap<>();
@@ -67,7 +65,7 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
     private Vector3f pivot_REAR_HAND;
     private Vector3f pivot_ROLL_HEIGHT;
 
-    public Test5RecoilUpdater(IRecoilUpdater previous, Test5RecoilCameraHandler cameraHandler) {
+    public AssaultRecoilUpdater(IRecoilUpdater previous, AssaultRecoilCameraHandler cameraHandler) {
         this.previous = previous;
         this.cameraHandler = cameraHandler;
         for (ExportedAxis axis : allAxes) {
@@ -79,7 +77,7 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
         return previous;
     }
 
-    public Test5RecoilCameraHandler getCameraHandler() {
+    public AssaultRecoilCameraHandler getCameraHandler() {
         return cameraHandler;
     }
 
@@ -116,39 +114,51 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
         long now = System.nanoTime();
         double interval = ExportedPivotHelper.shotIntervalNanos(stack, gun) * 1e-9;
         lastShootNanos = now;
-        ExportedRecoilData data = this.data;
 
         double ads = com.sheridan.gcr.Client.getAimingProgress();
-        double rand1 = GCRVariableProvider.INSTANCE.shotRand1.value;
-        double rand3 = GCRVariableProvider.INSTANCE.shotRand3.value;
-        double noisex2 = GCRVariableProvider.INSTANCE.noiseRandX2.value;
-        double noisey2 = GCRVariableProvider.INSTANCE.noiseRandY2.value;
-        double noisey1 = GCRVariableProvider.INSTANCE.noiseRandY1.value;
-        double noisex1 = GCRVariableProvider.INSTANCE.noiseRandX1.value;
-        double rpm = GCRVariableProvider.rpmRatio();
-        double r_heat1 = GCRVariableProvider.INSTANCE.recoilRandHeat.value;
-        double pitch1 = data.get("recoil_rand_pitch1");
-        double yaw1 = data.get("recoil_rand_yaw1");
-        double rand2 = GCRVariableProvider.INSTANCE.shotRand2.value;
+        double rand1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand1.value;
+        double is_scope = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.isUsingScope();
+        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX2.value;
+        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY2.value;
+        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY1.value;
+        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX1.value;
+        double rpm = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.rpmRatio();
+        double rand2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand2.value;
+        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.recoilRandHeat.value;
+        double rand3 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand3.value;
+        double rand4 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand4.value;
+        double recoil = com.sheridan.gcr.Client.WEAPON_STATUS.getImpulse();
+        double control = com.sheridan.gcr.Client.WEAPON_STATUS.getRecoilControl();
+        double stable = com.sheridan.gcr.Client.WEAPON_STATUS.getStability();
+
+        double stable_factor = Math.max((-0.6) * (stable - 1) + 1 + 0.2, 1 / (stable - (-10)));
+        double control_factor = Math.max((-0.7) * (control - 1) + 1 + 0.2, 1 / (control - (-10)));
+        double pitch = recoil * 0.9 + control_factor * 0.1;
+        double sway_slow = recoil * 0.2 + control_factor * 0.6 + stable_factor * 0.2;
+        double sway_fast = stable_factor * 0.6 + control_factor * 0.25 + recoil * 0.15;
+        double offset_sway = Math.pow(sway_slow * 0.7 + sway_fast * 0.3, 0.65);
+        double hip_pitch = Math.sqrt(pitch);
+        double hip_sway_slow = Math.pow(sway_slow, 0.75);
+        double hip_sway_fast = Math.sqrt(sway_fast);
 
         ty1.dispatch(events, ty1.createEvent(now, interval, 1, 1 - ads));
-        tz2.dispatch(events, tz2.createEvent(now, interval, 1 * (1 - ads * 0.5), (0.9 + rand1 * 0.1 + rand3 * 0.1) * (1 - ads * 0.7)));
-        rx3.dispatch(events, rx3.createEvent(now, interval, 1, noisex2 * 2 * (1 - ads * 0.9)));
-        ry4.dispatch(events, ry4.createEvent(now, interval, 1, noisey2 * 2 * (1 - ads * 0.9)));
-        tx5.dispatch(events, tx5.createEvent(now, interval, 1 - ads * 0.5, ((-noisey1) * 0.4 + (-noisey2) * 0.5) * (1 - ads * 0.8)));
-        ty6.dispatch(events, ty6.createEvent(now, interval, 1 - ads * 0.5, ((-noisex1) * 0.7 + (-noisex2) * 0.4) * (1 - ads * 0.8)));
+        tz2.dispatch(events, tz2.createEvent(now, interval, 1 * (1 - ads * 0.5), (0.9 + rand1 * 0.2) * (1 - ads * (0.6 + 0.2 * is_scope)) * hip_pitch));
+        rx3.dispatch(events, rx3.createEvent(now, interval, 1, noisex2 * 2 * (1 - ads) * hip_sway_fast));
+        ry4.dispatch(events, ry4.createEvent(now, interval, 1, noisey2 * 2 * (1 - ads) * hip_sway_fast));
+        tx5.dispatch(events, tx5.createEvent(now, interval, 1 - ads * 0.5, ((-noisey1) * 0.4 + (-noisey2) * 0.5) * (1 - ads * 0.8) * offset_sway));
+        ty6.dispatch(events, ty6.createEvent(now, interval, 1 - ads * 0.5, ((-noisex1) * 0.7 + (-noisex2) * 0.4) * (1 - ads * 0.8) * offset_sway));
         tx7.dispatch(events, tx7.createEvent(now, interval, rpm, 1 - ads));
-        rx8.dispatch(events, rx8.createEvent(now, interval, 1, (0.9 + rand1 * 0.2) * (r_heat1 * 0.3 + 0.7) * (1 - ads * 0.95)));
-        rx9.dispatch(events, rx9.createEvent(now, interval, 1, noisex1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9) * pitch1));
-        ry10.dispatch(events, ry10.createEvent(now, interval, 1, noisey1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads * 0.9) * yaw1));
-        rz11.dispatch(events, rz11.createEvent(now, interval, 1 - ads * 0.5, (0.8 + rand1 * 0.2 + rand2 * 0.2) * (1 - ads * 0.85)));
+        rx8.dispatch(events, rx8.createEvent(now, interval, 1, (0.9 + rand2 * 0.2) * (r_heat1 * 0.3 + 0.7) * (1 - ads) * hip_pitch));
+        rx9.dispatch(events, rx9.createEvent(now, interval, 1, noisex1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads) * hip_sway_slow));
+        ry10.dispatch(events, ry10.createEvent(now, interval, 1, noisey1 * 1.5 * (r_heat1 * 0.5 + 0.5) * (1 - ads) * hip_sway_slow));
+        rz11.dispatch(events, rz11.createEvent(now, interval, 1 - ads * 0.4, (0.8 + rand3 * 0.4) * (1 - ads * 0.85)));
         tx12.dispatch(events, tx12.createEvent(now, interval, Math.sqrt(rpm), (rand2 * 2 - 1) * (1 - ads)));
-        tz13.dispatch(events, tz13.createEvent(now, interval, Math.sqrt(rpm) * (1.5 - r_heat1 * 0.5), 1 - ads * 0.7));
+        tz13.dispatch(events, tz13.createEvent(now, interval, Math.sqrt(rpm) * (1.5 - r_heat1 * 0.5), 1 - ads * (0.4 + 0.3 * is_scope)));
         ty14.dispatch(events, ty14.createEvent(now, interval, rpm, 1 - ads * 0.9));
         rx15.dispatch(events, rx15.createEvent(now, interval, rpm, 1 - ads));
         ry16.dispatch(events, ry16.createEvent(now, interval, rpm, rand3 * 0.5 + rand1 * 0.5 + 0.25));
-        ty17.dispatch(events, ty17.createEvent(now, interval, 1, 1 - ads));
-        rx18.dispatch(events, rx18.createEvent(now, interval, Math.sqrt(rpm), (rand3 * 2 - 1) * (1 - ads * 0.9)));
+        ty17.dispatch(events, ty17.createEvent(now, interval, 1, (1 - ads) * pitch));
+        rx18.dispatch(events, rx18.createEvent(now, interval, Math.sqrt(rpm), (rand4 * 2 - 1) * (1 - ads * 0.9)));
         ry19.dispatch(events, ry19.createEvent(now, interval, rpm, (rand1 * 2 - 1) * (1 - ads)));
 
         if (cameraHandler != null) {

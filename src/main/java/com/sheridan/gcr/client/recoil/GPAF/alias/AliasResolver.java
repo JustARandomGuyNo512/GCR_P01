@@ -2,17 +2,38 @@ package com.sheridan.gcr.client.recoil.GPAF.alias;
 
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public final class AliasResolver {
     private final VariableRegistry registry;
     private final AliasScope local;
     private final AliasScope global;
+    private final Map<String, CompoundVariable> compounds;
 
     public AliasResolver(VariableRegistry registry, AliasScope local, AliasScope global) {
+        this(registry, local, global, List.of());
+    }
+
+    public AliasResolver(VariableRegistry registry, AliasScope local, AliasScope global,
+                         List<CompoundVariable> compoundVariables) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.local = Objects.requireNonNull(local, "local");
         this.global = Objects.requireNonNull(global, "global");
+        if (compoundVariables == null || compoundVariables.isEmpty()) {
+            this.compounds = Map.of();
+        } else {
+            var map = new LinkedHashMap<String, CompoundVariable>();
+            for (CompoundVariable compound : compoundVariables) {
+                if (compound != null) {
+                    map.putIfAbsent(compound.name(), compound);
+                }
+            }
+            this.compounds = Collections.unmodifiableMap(map);
+        }
     }
 
     public AliasDefinition resolve(String name) {
@@ -39,6 +60,22 @@ public final class AliasResolver {
         }
         throw new IllegalArgumentException("Alias " + name + " targets an unknown variable: "
                 + alias.namespace() + "." + alias.variableName());
+    }
+
+    public VariableRegistry registry() {
+        return registry;
+    }
+
+    public AliasScope globalScope() {
+        return global;
+    }
+
+    /** Finds a global compound variable when not shadowed by a local or regular global alias. */
+    public CompoundVariable findCompound(String name) {
+        if (local.find(name) != null || global.find(name) != null) {
+            return null;
+        }
+        return compounds.get(name);
     }
 
     public double get(String name) {

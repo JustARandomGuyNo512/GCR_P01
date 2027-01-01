@@ -44,31 +44,31 @@ public final class GCRModules {
     ).addTags("has_ar_front_sight", "barrel", "5.56x45", "ar");
 
     public static final IModular A2_PISTOL_GRIP = new RiflePistolGrip(
-            RL( "a2_pistol_grip"), 0.08f, 0.07f, 0.12f, 0.05f)
+            RL( "a2_pistol_grip"), 0.08f, 0.12f, 0.12f, 0.05f)
             .addTags("rear_grip", "ar");
 
     public static final IModular MOE_GRIP = new RiflePistolGrip(
-            RL( "moe_grip"), 0.1f, 0.1f, 0.1f, 0.06f)
+            RL( "moe_grip"), 0.1f, 0.18f, 0.1f, 0.06f)
             .addTags("rear_grip", "ar");
 
     public static final IModular SAKO_ARG_GRIP = new RiflePistolGrip(
-            RL( "sako_arg_grip"), 0.12f, 0.09f, 0.07f, 0.07f)
+            RL( "sako_arg_grip"), 0.12f, 0.13f, 0.07f, 0.07f)
             .addTags("rear_grip", "ar");
 
     public static final IModular AK_POLYMER_GRIP = new RiflePistolGrip(
-            RL( "ak_polymer_grip"), 0.08f, 0.08f, 0.13f, 0.075f)
+            RL( "ak_polymer_grip"), 0.08f, 0.1f, 0.13f, 0.075f)
             .addTags("rear_grip", "ak");
 
     public static final IModular AK_BAKELITE_GRIP = new RiflePistolGrip(
-            RL( "ak_bakelite_grip"), 0.08f, 0.08f, 0.13f, 0.1f)
+            RL( "ak_bakelite_grip"), 0.08f, 0.1f, 0.13f, 0.1f)
             .addTags("rear_grip", "ak");
 
     public static final IModular RK9_GRIP = new RiflePistolGrip(
-            RL( "rk9_grip"), 0.08f, 0.1f, 0.15f, 0.13f)
+            RL( "rk9_grip"), 0.08f, 0.2f, 0.15f, 0.13f)
             .addTags("rear_grip", "ak");
 
     public static final IModular MCX_M400_GRIP = new RiflePistolGrip(
-            RL( "mcx_m400_grip"), 0.08f, 0.08f, 0.15f, 0.1f)
+            RL( "mcx_m400_grip"), 0.08f, 0.15f, 0.15f, 0.1f)
             .addTags("rear_grip", "ar");
 
     public static final IModular URGI_BARREL = new ARBarrel(RL( "urgi_barrel"), 0.9f, 0.12f, 1.0f,
@@ -95,31 +95,31 @@ public final class GCRModules {
             EmptyVoxelHandler.INSTANCE
     ).addTags("barrel", "6.8x51", "mcx_spear");
 
-    public static final IModular STANAG_MAG_30R = new Mag(RL( "stanag_mag_30r"), 0.11f, 3000000).addTags("mag", "ar", "5.56x45");
+    public static final IModular STANAG_MAG_30R = new Mag(RL( "stanag_mag_30r"), 0.11f, 30).addTags("mag", "ar", "5.56x45");
     public static final IModular PMAG_40R = new Mag(RL( "pmag_40r"), 0.2f, 40).addTags("mag", "ar", "5.56x45");
     public static final IModular SUREFIRE_MAG_60R = new Mag(RL( "surefire_mag_60r"), 0.33f, 60).addTags("mag", "ar", "5.56x45");
     public static final IModular USGI_MAG_20R = new Mag(RL( "usgi_mag_20r"), 0.07f, 20).addTags("mag", "ar", "5.56x45");
-    public static final IModular PMAG_30R = new Mag(RL( "pmag_30r"), 0.16f, 3000000).addTags("mag", "ar", "5.56x45");
+    public static final IModular PMAG_30R = new Mag(RL( "pmag_30r"), 0.16f, 30).addTags("mag", "ar", "5.56x45");
 
     public static final IModular MAG_6L18 = new Mag(RL( "6l18"), 0.28f, 45).addTags("mag", "ak", "5.45x39");
-    public static final IModular MAG_6L23 = new Mag(RL( "6l23"), 0.2f, 3000000).addTags("mag", "ak", "5.45x39");
+    public static final IModular MAG_6L23 = new Mag(RL( "6l23"), 0.2f, 30).addTags("mag", "ak", "5.45x39");
     public static final IModular MAG_6L31 = new Mag(RL( "6l31"), 0.3f, 60).addTags("mag", "ak", "5.45x39");
-    public static final IModular AKM_STEEL_MAG = new Mag(RL( "akm_steel_mag"), 0.33f, 3000000).addTags("mag", "ak", "7.62x39");
+    public static final IModular AKM_STEEL_MAG = new Mag(RL( "akm_steel_mag"), 0.33f, 30).addTags("mag", "ak", "7.62x39");
 
-    public static final IModular SPEAR_MAG_20R = new Mag(RL( "spear_mag_20r"), 0.20f, 2000000).addTags("mag", "mcx_spear", "6.8x51");
+    public static final IModular SPEAR_MAG_20R = new Mag(RL( "spear_mag_20r"), 0.20f, 20).addTags("mag", "mcx_spear", "6.8x51");
 
 
     public static final IModular CAR_15_HANDGUARD = new SplitARHandguard(
             RL("car_15_handguard"),
-            0.26f, 0.03f,
+            0.26f, 0.05f,
             new SplitARHandguardVoxelHandler(GCR.RL("common/voxel_shapes/car_15_handguard_voxel.geo.json")),
-            new IArmHandlerModular.AdditionalPropModifier(0.1f,0.1f,0.1f, 0.05f)
+            new IArmHandlerModular.AdditionalPropModifier(0.15f,0.1f,0.1f, 0.05f)
     ).addTags("handguard", "ar");
 
     public static final IModular M203 = new M203(
             RL( "m203"), 1.36f,
             new VoxelHandler(RL("common/voxel_shapes/m203_voxel.geo.json")),
-            new IArmHandlerModular.AdditionalPropModifier(0.12f, 0.12f, -0.05f, -0.07f),
+            new IArmHandlerModular.AdditionalPropModifier(0.2f, 0.15f, -0.05f, -0.07f),
             3.3f, 2.45f, 10f, 12f, 5f, 140f,
             0.4f, 4f, 4)
             .addTags("under_barrel", "sub_weapon", "ar");
@@ -127,7 +127,7 @@ public final class GCRModules {
     public static final IModular GP25 = new GP25(
             RL( "gp25"), 1.5f,
             new VoxelHandler(RL("common/voxel_shapes/gp25.voxel.geo.json")),
-            new IArmHandlerModular.AdditionalPropModifier(0.1f, 0.1f, -0.03f, -0.05f),
+            new IArmHandlerModular.AdditionalPropModifier(0.22f, 0.13f, -0.03f, -0.05f),
             3f, 1.8f, 12f, 14f, 6f, 125f,
             0.5f, 3f, 4.4f)
             .addTags("under_barrel", "sub_weapon", "ak");
@@ -196,12 +196,12 @@ public final class GCRModules {
                             .setFilter(SlotFilters.hasAllTags("sight", "on_rail", "upper", "canted_sight").and(SlotFilters.notModular(RL( "canted_rail"))))),
             1).addTags("canted_sight", "sight", "upper", "on_rail");
 
-    public static final IModular M4_CARBINE_STOCK = new Stock(RL( "m4_carbine_stock"), 0.22f, 0.14f, 0.15f).addTags("stock", "ar");
-    public static final IModular MOE_CARBINE_STOCK = new Stock(RL( "moe_carbine_stock"), 0.2f, 0.15f, 0.18f).addTags("stock", "ar");
-    public static final IModular STOCK_6P34 = new Stock(RL( "6p34_stock"), 0.3f, 0.18f, 0.18f).addTags("stock", "ak");
-    public static final IModular PT1_STOCK = new Stock(RL( "pt1_stock"), 0.48f, 0.2f, 0.2f).addTags("stock", "ak");
+    public static final IModular M4_CARBINE_STOCK = new Stock(RL( "m4_carbine_stock"), 0.22f, 0.15f, 0.25f).addTags("stock", "ar");
+    public static final IModular MOE_CARBINE_STOCK = new Stock(RL( "moe_carbine_stock"), 0.2f, 0.2f, 0.36f).addTags("stock", "ar");
+    public static final IModular STOCK_6P34 = new Stock(RL( "6p34_stock"), 0.3f, 0.13f, 0.2f).addTags("stock", "ak");
+    public static final IModular PT1_STOCK = new Stock(RL( "pt1_stock"), 0.48f, 0.14f, 0.4f).addTags("stock", "ak");
 
-    public static final IModular AKM_STOCK = new Stock(RL( "akm_stock"), 0.45f, 0.15f, 0.15f).addTags("stock", "akm");
+    public static final IModular AKM_STOCK = new Stock(RL( "akm_stock"), 0.45f, 0.12f, 0.18f).addTags("stock", "akm");
 
     public static final IModular AR_STOCK_ADAPTER_TYPE1 = new StockAdapter(RL( "ar_stock_adapter_type1"), 0.15f,
             new SlotProvider(RL( "common/pivot_maps/ar_stock_adapter_type1.pivot.geo.json"))
@@ -209,8 +209,8 @@ public final class GCRModules {
                             new SingleFixedSlot("STOCK").setFilter(SlotFilters.hasAllTags("stock", "ar"))
                     )
     ).addTags("stock", "ak");
-    public static final IModular CTR_STOCK = new Stock(RL( "ctr_stock"), 0.249f, 0.17f, 0.16f).addTags("stock", "ar");
-    public static final IModular MAGPUL_SL_M_STOCK = new Stock(RL( "magpul_sl_m_stock"), 0.23f, 0.15f, 0.15f).addTags("stock", "ar");
+    public static final IModular CTR_STOCK = new Stock(RL( "ctr_stock"), 0.249f, 0.25f, 0.32f).addTags("stock", "ar");
+    public static final IModular MAGPUL_SL_M_STOCK = new Stock(RL( "magpul_sl_m_stock"), 0.23f, 0.15f, 0.28f).addTags("stock", "ar");
     public static final IModular MCX_STOCK_TUBE = new StockAdapter(RL( "mcx_stock_tube"), 0.1f,
             new SlotProvider(RL( "common/pivot_maps/mcx_stock_tube_pivot.geo.json"))
                     .addSlot(
@@ -219,18 +219,18 @@ public final class GCRModules {
     ).addTags("stock", "mcx");
 
 
-    public static final IModular A2_FLASH_HINDER = new Muzzle(RL( "a2_flash_hinder"), 0.035f, 0.1f, 0.05f, IGun.FIRE_SOUND_NORMAL, 0, 1.0f, false).addTags("muzzle", "ar", "5.56x45");
-    public static final IModular SOCOM_RC2 = new Muzzle(RL( "socom_rc2"), 0.48f, 0.15f, 0.075f, IGun.FIRE_SOUND_SUPPRESSED, -0.35f, 1.8f, true).addTags("muzzle", "ar", "5.56x45");
-    public static final IModular AR15_MUZZLE_BRAKE = new Muzzle(RL( "ar15_muzzle_brake"), 0.045f, 0.2f, 0.1f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ar", "5.56x45");
+    public static final IModular A2_FLASH_HINDER = new Muzzle(RL( "a2_flash_hinder"), 0.035f, 0.15f, 0.08f, IGun.FIRE_SOUND_NORMAL, 0, 1.0f, false).addTags("muzzle", "ar", "5.56x45");
+    public static final IModular SOCOM_RC2 = new Muzzle(RL( "socom_rc2"), 0.48f, 0.25f, 0.075f, IGun.FIRE_SOUND_SUPPRESSED, -0.35f, 1.8f, true).addTags("muzzle", "ar", "5.56x45");
+    public static final IModular AR15_MUZZLE_BRAKE = new Muzzle(RL( "ar15_muzzle_brake"), 0.045f, 0.32f, 0.11f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ar", "5.56x45");
     public static final IModular ASE_FLASH_HIDER = new Muzzle(RL( "ase_flash_hider"), 0.05f, 0.13f, 0.075f, IGun.FIRE_SOUND_NORMAL, 0, 1.0f, false).addTags("muzzle", "ar", "5.56x45");
-    public static final IModular CLUTCH_LOK_QD_FLASH_HIDER = new Muzzle(RL( "clutch_lok_qd_flash_hider"), 0.09f, 0.12f, 0.06f, IGun.FIRE_SOUND_NORMAL, 0, 1.0f, false).addTags("muzzle", "ar", "5.56x45", "6.8x51", "mcx_spear");
+    public static final IModular CLUTCH_LOK_QD_FLASH_HIDER = new Muzzle(RL( "clutch_lok_qd_flash_hider"), 0.16f, 0.18f, 0.16f, IGun.FIRE_SOUND_NORMAL, 0, 1.0f, false).addTags("muzzle", "ar", "5.56x45", "6.8x51", "mcx_spear");
 
 
-    public static final IModular AK74_MUZZLE_BRAKE = new Muzzle(RL( "ak74_muzzle_brake"), 0.05f, 0.2f, 0.13f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ak", "5.45x39");
-    public static final IModular PBS_4 = new Muzzle(RL( "pbs_4"), 0.65f, 0.18f, 0.07f, IGun.FIRE_SOUND_SUPPRESSED, -0.38f, 1.8f, true).addTags("muzzle", "ak", "5.45x39");
-    public static final IModular DTK1_COMPENSATOR = new Muzzle(RL( "dtk1_compensator"), 0.06f, 0.22f, 0.1f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ak", "5.45x39", "7.62x39", "akm");
-    public static final IModular DTKP_545 = new Muzzle(RL( "dtkp_545"), 0.58f, 0.19f, 0.065f, IGun.FIRE_SOUND_SUPPRESSED, -0.4f, 1.85f, true).addTags("muzzle", "ak", "5.45x39");
-    public static final IModular SLX_SUPPRESSOR = new Muzzle(RL( "slx_suppressor"), 0.54f, 0.15f, 0.075f, IGun.FIRE_SOUND_SUPPRESSED, -0.35f, 1.7f, true).addTags("muzzle", "mcx_spear", "6.8x51");
+    public static final IModular AK74_MUZZLE_BRAKE = new Muzzle(RL( "ak74_muzzle_brake"), 0.05f, 0.27f, 0.16f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ak", "5.45x39");
+    public static final IModular PBS_4 = new Muzzle(RL( "pbs_4"), 0.65f, 0.23f, 0.1f, IGun.FIRE_SOUND_SUPPRESSED, -0.38f, 1.8f, true).addTags("muzzle", "ak", "5.45x39");
+    public static final IModular DTK1_COMPENSATOR = new Muzzle(RL( "dtk1_compensator"), 0.06f, 0.285f, 0.12f, IGun.FIRE_SOUND_NORMAL, 0.1f, 1.0f, false).addTags("muzzle", "ak", "5.45x39", "7.62x39", "akm");
+    public static final IModular DTKP_545 = new Muzzle(RL( "dtkp_545"), 0.58f, 0.2f, 0.13f, IGun.FIRE_SOUND_SUPPRESSED, -0.4f, 1.85f, true).addTags("muzzle", "ak", "5.45x39");
+    public static final IModular SLX_SUPPRESSOR = new Muzzle(RL( "slx_suppressor"), 0.54f, 0.25f, 0.1f, IGun.FIRE_SOUND_SUPPRESSED, -0.35f, 1.7f, true).addTags("muzzle", "mcx_spear", "6.8x51");
     public static final IModular AKM_MUZZLE_BRAKE = new Muzzle(RL( "akm_muzzle_brake"), 0.01f, 0.15f, 0.1f, IGun.FIRE_SOUND_NORMAL, 0.0f, 1.0f, false).addTags("muzzle", "akm", "7.62x39");
 
 
@@ -251,7 +251,7 @@ public final class GCRModules {
                             ))),
             0.25f, 0.02f,
             new SplitARHandguardVoxelHandler(GCR.RL("common/voxel_shapes/kac_ras_voxel.geo.json")),
-            new IArmHandlerModular.AdditionalPropModifier(0.085f,0.07f,0.09f, 0.05f),
+            new IArmHandlerModular.AdditionalPropModifier(0.35f,0.28f,0.2f, 0.05f),
             "RAIL_LOWER"
     ).addTags("handguard", "ar");
 
@@ -276,7 +276,7 @@ public final class GCRModules {
                             ))),
             0.5f, 0.03f,
             new SplitARHandguardVoxelHandler(GCR.RL("common/voxel_shapes/daniel_defense_ris_ii_voxel.geo.json")),
-            new IArmHandlerModular.AdditionalPropModifier(0.12f,0.11f,0.05f, 0.05f),
+            new IArmHandlerModular.AdditionalPropModifier(0.3f,0.2f,0.16f, 0.05f),
             "RAIL_LOWER"
     ).addTags("handguard", "ar");
 
@@ -297,7 +297,7 @@ public final class GCRModules {
                             .addSlot(MLokRail.of("RAIL_RIGHT", Direction.LOWER, 6.3311f, -12.8852f, -38.6771f, 0.3311f, 6.6082f, 6)
                                     .setFilter(SlotFilters.hasAllTags("on_rail", "m_lok_rail_fit", "all_rail_direction"))),
                     new VoxelHandler(RL("common/voxel_shapes/urgi_handguard_voxel.geo.json")),
-                    new IArmHandlerModular.AdditionalPropModifier(0.1f,0.12f,0.1f, 0.065f)
+                    new IArmHandlerModular.AdditionalPropModifier(0.39f,0.3f,0.1f, 0.065f)
             ).addTags("handguard", "ar");
 
 
@@ -318,7 +318,7 @@ public final class GCRModules {
                             .addSlot(MLokRail.of("RAIL_RIGHT", Direction.LOWER, 5.4864f, -10.3102f, -22.5086f, 2.541f, 6.4256f, 4)
                                     .setFilter(SlotFilters.hasAllTags("on_rail", "m_lok_rail_fit", "all_rail_direction"))),
                     EmptyVoxelHandler.INSTANCE,
-                    new IArmHandlerModular.AdditionalPropModifier(0.11f,0.11f,0.13f, 0.085f)
+                    new IArmHandlerModular.AdditionalPropModifier(0.3f,0.11f,0.13f, 0.085f)
             ).addTags("handguard", "ak24");
 
     public static final IModular AK_POLYMER_HANDGUARD_LOWER = new Handguard
@@ -371,7 +371,7 @@ public final class GCRModules {
                             .addSlot(new SingleFixedSlot("RAIL_MOUNT_RIGHT", Direction.LOWER)
                                     .setFilter(SlotFilters.hasTag("b10_mount_rail"))),
                     new VoxelHandler(RL("common/voxel_shapes/b10_handguard_voxel.geo.json")),
-                    new IArmHandlerModular.AdditionalPropModifier(0.08f,0.08f,0.1f, 0.05f)
+                    new IArmHandlerModular.AdditionalPropModifier(0.25f,0.15f,0.1f, 0.05f)
             ).addTags("handguard", "ak", "lower", "zenitco");
 
     public static final IModular B10_MOUNT_RAIL = new SlotProviderVoxelModule(
@@ -416,7 +416,7 @@ public final class GCRModules {
                             .addSlot(MLokRail.of("RAIL_RIGHT", Direction.LOWER, 29.5227f, 4.1226f, -8.7348f, 24.40655f, 6.76135f, 5)
                                     .setFilter(SlotFilters.hasAllTags("on_rail", "m_lok_rail_fit", "all_rail_direction"))),
                     EmptyVoxelHandler.INSTANCE,
-                    new IArmHandlerModular.AdditionalPropModifier(0.12f,0.155f,0.12f, 0.07f)
+                    new IArmHandlerModular.AdditionalPropModifier(0.25f,0.155f,0.12f, 0.07f)
             ).addTags("handguard", "mcx_spear");
 
     public static final IModular SPEAR_HANDGUARD = new Handguard
@@ -436,7 +436,7 @@ public final class GCRModules {
                             .addSlot(MLokRail.of("RAIL_RIGHT", Direction.LOWER, 29.5227f, 4.1226f, -15.4961f, 24.40655f, 6.7613f, 6)
                                     .setFilter(SlotFilters.hasAllTags("on_rail", "m_lok_rail_fit", "all_rail_direction"))),
                     EmptyVoxelHandler.INSTANCE,
-                    new IArmHandlerModular.AdditionalPropModifier(0.12f,0.14f,0.1f, 0.06f)
+                    new IArmHandlerModular.AdditionalPropModifier(0.28f,0.14f,0.1f, 0.06f)
             ).addTags("handguard", "mcx_spear");
 
     public static final IModular B13_BRACKET = new SlotProviderVoxelModule(
@@ -454,14 +454,14 @@ public final class GCRModules {
             RL( "kac_forward_grip"),
             new MLokFitVoxelHandler(RL( "common/voxel_shapes/kac_forward_grip.voxel.geo.json")),
             0.06f,
-            new IArmHandlerModular.AdditionalPropModifier(0.22f,0.15f,0.28f, 0.15f))
+            new IArmHandlerModular.AdditionalPropModifier(0.6f,0.45f,0.28f, 0.15f))
             .addTags("m_lok_rail_fit");
 
     public static final IModular RK_2_GRIP = new ForwardGrip(
             RL( "rk_2_grip"),
             new MLokFitVoxelHandler(RL( "common/voxel_shapes/rk_2_grip.voxel.geo.json")),
             0.07f,
-            new IArmHandlerModular.AdditionalPropModifier(0.14f,0.2f,0.36f, 0.2f))
+            new IArmHandlerModular.AdditionalPropModifier(0.8f,0.2f,0.36f, 0.2f))
             .addTags("m_lok_rail_fit");
 
     public static final IModular M4A1 = new AR(

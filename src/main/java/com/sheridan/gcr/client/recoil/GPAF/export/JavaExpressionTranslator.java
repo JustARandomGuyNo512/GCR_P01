@@ -2,6 +2,8 @@ package com.sheridan.gcr.client.recoil.GPAF.export;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasDefinition;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
+import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.alias.CompoundVariable;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 import com.sheridan.gcr.client.recoil.GPAF.variables.impl.InlineVariableProvider;
 import net.neoforged.api.distmarker.Dist;
@@ -9,7 +11,9 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -20,7 +24,7 @@ import java.util.regex.Pattern;
 final class JavaExpressionTranslator {
     private static final Pattern TOKEN = Pattern.compile(
             "\\s+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
-                    + "|[A-Za-z_][A-Za-z_0-9]*|[πφ]|[-+*/%^(),]");
+                    + "|[A-Za-z_][A-Za-z_0-9]*(?:\\.[A-Za-z_][A-Za-z_0-9]*)?|[πφ]|[-+*/%^(),]");
 
     private static final Set<String> MATH_UNARY = Set.of(
             "abs", "acos", "asin", "atan", "cbrt", "ceil", "cos", "cosh",
@@ -35,12 +39,79 @@ final class JavaExpressionTranslator {
     record Result(String javaCode, boolean usesMth) {}
 
     static Result translate(String source, AliasResolver aliases, VariableRegistry registry,
-                            Function<AliasDefinition, String> aliasVariableNamer) {
+                            Function<AliasDefinition, String> aliasVariableNamer,
+                            Function<CompoundVariable, String> compoundVariableNamer) {
         if (source == null || source.isBlank()) {
             return new Result("1", false);
         }
         List<Token> tokens = tokenize(source);
-        var parser = new Parser(tokens, aliases, registry, aliasVariableNamer);
+        var parser = new Parser(tokens, registry, name -> {
+            if (name.indexOf('.') >= 0) {
+                return null;
+            }
+            AliasDefinition alias = aliases.find(name);
+            if (alias != null) {
+                if (InlineVariableProvider.NAMESPACE.equals(alias.namespace())) {
+                    return formatInlineNumber(registry.get(alias.namespace(), alias.variableName()));
+                }
+                return new VarExpr(aliasVariableNamer.apply(alias));
+            }
+            CompoundVariable compound = aliases.findCompound(name);
+            if (compound != null) {
+                return new VarExpr(compoundVariableNamer.apply(compound));
+            }
+            return null;
+        });
+        Expr expr = parser.parseExpression();
+        if (!parser.atEnd()) {
+            throw new IllegalArgumentException("Unexpected token '" + parser.peek().text() + "' in expression: " + source);
+        }
+        return new Result(expr.emit(0, false), parser.usesMth);
+    }
+
+    static Result translateCompound(String source, AliasScope globalAliases, VariableRegistry registry,
+                                    Map<String, CompoundVariable> compoundsByName, int currentOrder,
+                                    Function<AliasDefinition, String> globalAliasNamer,
+                                    BiFunction<String, String, String> directVariableNamer,
+                                    Function<CompoundVariable, String> compoundVariableNamer) {
+        if (source == null || source.isBlank()) {
+            throw new IllegalArgumentException("Compound variable expression cannot be blank");
+        }
+        List<Token> tokens = tokenize(source);
+        var parser = new Parser(tokens, registry, name -> {
+            int dot = name.indexOf('.');
+            if (dot >= 0) {
+                String namespace = name.substring(0, dot);
+                String variableName = name.substring(dot + 1);
+                if (!registry.contains(namespace, variableName)) {
+                    throw new IllegalArgumentException("Unknown variable: " + name);
+                }
+                if (InlineVariableProvider.NAMESPACE.equals(namespace)) {
+                    return formatInlineNumber(registry.get(namespace, variableName));
+                }
+                return new VarExpr(directVariableNamer.apply(namespace, variableName));
+            }
+            CompoundVariable targetCompound = compoundsByName == null ? null : compoundsByName.get(name);
+            if (targetCompound != null) {
+                if (targetCompound.order() < currentOrder) {
+                    return new VarExpr(compoundVariableNamer.apply(targetCompound));
+                }
+                throw new IllegalArgumentException("Compound variable " + name + " (order " + targetCompound.order()
+                        + ") must have a smaller order than " + currentOrder);
+            }
+            AliasDefinition alias = globalAliases.find(name);
+            if (alias != null) {
+                if (!registry.contains(alias.namespace(), alias.variableName())) {
+                    throw new IllegalArgumentException("Alias " + name + " targets an unknown variable: "
+                            + alias.namespace() + "." + alias.variableName());
+                }
+                if (InlineVariableProvider.NAMESPACE.equals(alias.namespace())) {
+                    return formatInlineNumber(registry.get(alias.namespace(), alias.variableName()));
+                }
+                return new VarExpr(globalAliasNamer.apply(alias));
+            }
+            return null;
+        });
         Expr expr = parser.parseExpression();
         if (!parser.atEnd()) {
             throw new IllegalArgumentException("Unexpected token '" + parser.peek().text() + "' in expression: " + source);
@@ -160,20 +231,29 @@ final class JavaExpressionTranslator {
         }
     }
 
+    private static Expr formatInlineNumber(double value) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("Inline variable value must be finite");
+        }
+        boolean negative = value < 0.0;
+        if (value == Math.rint(value) && Math.abs(value) < 1e9) {
+            long rounded = Math.round(value);
+            return new NumExpr(Long.toString(rounded), true, negative);
+        }
+        return new NumExpr(Double.toString(value), false, negative);
+    }
+
     private static final class Parser {
         private final List<Token> tokens;
-        private final AliasResolver aliases;
         private final VariableRegistry registry;
-        private final Function<AliasDefinition, String> aliasVariableNamer;
+        private final Function<String, Expr> identifierResolver;
         private int pos;
         boolean usesMth;
 
-        Parser(List<Token> tokens, AliasResolver aliases, VariableRegistry registry,
-               Function<AliasDefinition, String> aliasVariableNamer) {
+        Parser(List<Token> tokens, VariableRegistry registry, Function<String, Expr> identifierResolver) {
             this.tokens = tokens;
-            this.aliases = aliases;
             this.registry = registry;
-            this.aliasVariableNamer = aliasVariableNamer;
+            this.identifierResolver = identifierResolver;
         }
 
         boolean atEnd() {
@@ -284,13 +364,9 @@ final class JavaExpressionTranslator {
                 }
                 return translateFunction(name, args);
             }
-            AliasDefinition alias = aliases.find(name);
-            if (alias != null) {
-                if (InlineVariableProvider.NAMESPACE.equals(alias.namespace())) {
-                    double value = registry.get(alias.namespace(), alias.variableName());
-                    return formatInlineNumber(value);
-                }
-                return new VarExpr(aliasVariableNamer.apply(alias));
+            Expr resolved = identifierResolver.apply(name);
+            if (resolved != null) {
+                return resolved;
             }
             return switch (name) {
                 case "pi", "π" -> new VarExpr("Math.PI");
@@ -298,18 +374,6 @@ final class JavaExpressionTranslator {
                 case "φ" -> new NumExpr("1.618033988749895", false, false);
                 default -> throw new IllegalArgumentException("Unknown alias or constant: " + name);
             };
-        }
-
-        private Expr formatInlineNumber(double value) {
-            if (!Double.isFinite(value)) {
-                throw new IllegalArgumentException("Inline variable value must be finite");
-            }
-            boolean negative = value < 0.0;
-            if (value == Math.rint(value) && Math.abs(value) < 1e9) {
-                long rounded = Math.round(value);
-                return new NumExpr(Long.toString(rounded), true, negative);
-            }
-            return new NumExpr(Double.toString(value), false, negative);
         }
 
         private Expr translateFunction(String name, List<Expr> args) {
@@ -333,6 +397,10 @@ final class JavaExpressionTranslator {
                     usesMth = true;
                     yield new CallExpr("Mth.lerp(" + args.get(0).emit(0, false) + ", "
                             + args.get(1).emit(0, false) + ", " + args.get(2).emit(0, false) + ")", 4);
+                }
+                case "ln" -> {
+                    requireArity(name, args, 1);
+                    yield new CallExpr("Math.log(" + args.getFirst().emit(0, false) + ")", 4);
                 }
                 case "log2" -> {
                     requireArity(name, args, 1);

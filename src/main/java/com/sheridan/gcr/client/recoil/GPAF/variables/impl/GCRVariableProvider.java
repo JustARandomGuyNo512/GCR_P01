@@ -42,6 +42,12 @@ public final class GCRVariableProvider implements VariableProvider {
     public final VariableEntry shotRand1;
     public final VariableEntry shotRand2;
     public final VariableEntry shotRand3;
+    public final VariableEntry shotRand4;
+    public final VariableEntry shotRand5;
+    public final VariableEntry shotRand6;
+    public final VariableEntry shotRand7;
+    public final VariableEntry shotRand8;
+    public final VariableEntry shotRand9;
     public final VariableEntry noiseRandX1;
     public final VariableEntry noiseRandY1;
     public final VariableEntry noiseRandX2;
@@ -83,6 +89,18 @@ public final class GCRVariableProvider implements VariableProvider {
                 SELF + "shotRand2.value");
         shotRand3 = add("shotRand3", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
                 SELF + "shotRand3.value");
+        shotRand4 = add("shotRand4", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand4.value");
+        shotRand5 = add("shotRand5", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand5.value");
+        shotRand6 = add("shotRand6", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand6.value");
+        shotRand7 = add("shotRand7", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand7.value");
+        shotRand8 = add("shotRand8", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand8.value");
+        shotRand9 = add("shotRand9", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
+                SELF + "shotRand9.value");
 
         noiseRandX1 = add("noiseRandX1", noiseDesc(DataVariableProvider.X1HZ), 0.0, -1.0, 1.0, SELF + "noiseRandX1.value");
         noiseRandY1 = add("noiseRandY1", noiseDesc(DataVariableProvider.Y1HZ), 0.0, -1.0, 1.0, SELF + "noiseRandY1.value");
@@ -175,6 +193,12 @@ public final class GCRVariableProvider implements VariableProvider {
         shotRand1.value = random.nextDouble();
         shotRand2.value = random.nextDouble();
         shotRand3.value = random.nextDouble();
+        shotRand4.value = random.nextDouble();
+        shotRand5.value = random.nextDouble();
+        shotRand6.value = random.nextDouble();
+        shotRand7.value = random.nextDouble();
+        shotRand8.value = random.nextDouble();
+        shotRand9.value = random.nextDouble();
 
         if (noiseX1 == null) {
             noiseStartNanos = nowNanos;

@@ -17,7 +17,6 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.Target;
 @OnlyIn(Dist.CLIENT)
 public final class GPAFRecoilCameraHandler implements IRecoilCameraHandler {
     private final GPAFRecoilUpdater updater;
-    private final IRecoilCameraHandler previous;
 
     // Weapon thread (100 Hz update) state: speed (deg/update) and currently applied view transform offset (deg).
     private final Vector2f speed = new Vector2f();
@@ -29,25 +28,14 @@ public final class GPAFRecoilCameraHandler implements IRecoilCameraHandler {
     private final RecoilInstance.Sample renderSample = new RecoilInstance.Sample();
     private final Quaternionf renderRotation = new Quaternionf();
 
-    private GPAFRecoilCameraHandler(GPAFRecoilUpdater updater, IRecoilCameraHandler previous) {
+    private GPAFRecoilCameraHandler(GPAFRecoilUpdater updater) {
         this.updater = updater;
-        this.previous = previous;
     }
 
     static GPAFRecoilCameraHandler install(GPAFRecoilUpdater updater) {
-        IRecoilCameraHandler current = RecoilCameraHandler.getInstance();
-        IRecoilCameraHandler previous = current instanceof GPAFRecoilCameraHandler gpaf ? gpaf.previous : current;
-        var handler = new GPAFRecoilCameraHandler(updater, previous);
+        var handler = new GPAFRecoilCameraHandler(updater);
         RecoilCameraHandler.setInstance(handler);
         return handler;
-    }
-
-    static boolean restorePrevious() {
-        if (RecoilCameraHandler.getInstance() instanceof GPAFRecoilCameraHandler gpaf) {
-            RecoilCameraHandler.setInstance(gpaf.previous);
-            return true;
-        }
-        return false;
     }
 
     @Override

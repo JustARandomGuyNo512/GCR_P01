@@ -1,0 +1,813 @@
+{
+  "version": 1,
+  "name": "m4a1",
+  "gun": {
+    "stroke.ty": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.07175545,
+          "value": -0.0069518564
+        },
+        {
+          "time": 0.30840233,
+          "value": 0.005988733
+        },
+        {
+          "time": 0.52890843,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.035,
+      "activeIntervals": 0.45,
+      "recoveryIntervals": 1.35,
+      "ballisticGain": 0.0
+    },
+    "stroke.tz": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.06930668,
+          "value": 0.1485818
+        },
+        {
+          "time": 0.14011392,
+          "value": 0.13233426
+        },
+        {
+          "time": 0.26040965,
+          "value": -0.008415142
+        },
+        {
+          "time": 0.457561,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.035,
+      "activeIntervals": 0.45,
+      "recoveryIntervals": 1.35,
+      "ballisticGain": 0.0
+    },
+    "rot_rand_fast.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.017991804,
+          "value": -0.41549996
+        },
+        {
+          "time": 0.11303704,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 1.0
+    },
+    "rot_rand_fast.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.017641393,
+          "value": 0.45
+        },
+        {
+          "time": 0.113156766,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 1.0
+    },
+    "offest.tx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.25,
+          "value": 0.013
+        },
+        {
+          "time": 0.5,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "offest.ty": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.25,
+          "value": 0.013
+        },
+        {
+          "time": 0.50083333,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "roll_z.tx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.020050023,
+          "value": 0.0361895
+        },
+        {
+          "time": 0.09291107,
+          "value": -0.0114117935
+        },
+        {
+          "time": 0.17221835,
+          "value": 0.009176092
+        },
+        {
+          "time": 0.31297758,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 5.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "rise.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.030289236,
+          "value": -0.08035722
+        },
+        {
+          "time": 0.15795764,
+          "value": 1.8866923
+        },
+        {
+          "time": 0.36557263,
+          "value": -0.11556467
+        },
+        {
+          "time": 0.49940404,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.035,
+      "activeIntervals": 0.45,
+      "recoveryIntervals": 1.35,
+      "ballisticGain": 1.0
+    },
+    "rand_rot_slow.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.1605754,
+          "value": -0.34722102
+        },
+        {
+          "time": 0.6107235,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 1.0
+    },
+    "rand_rot_slow.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.15917893,
+          "value": 0.4061124
+        },
+        {
+          "time": 0.61171335,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 1.0
+    },
+    "roll_z.rz": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.02205636,
+          "value": -4.7837305
+        },
+        {
+          "time": 0.09027934,
+          "value": 3.754667
+        },
+        {
+          "time": 0.17407967,
+          "value": -2.003432
+        },
+        {
+          "time": 0.26307243,
+          "value": 1.1947716
+        },
+        {
+          "time": 0.3527841,
+          "value": -0.7898238
+        },
+        {
+          "time": 0.6012307,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 6.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "back_kick.tx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.011610202,
+          "value": 0.016712546
+        },
+        {
+          "time": 0.027474346,
+          "value": -0.011529589
+        },
+        {
+          "time": 0.05064585,
+          "value": 0.009815426
+        },
+        {
+          "time": 0.074859165,
+          "value": -0.006110542
+        },
+        {
+          "time": 0.12236113,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "back_kick.tz": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.0378946,
+          "value": 0.11955749
+        },
+        {
+          "time": 0.10098612,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "roll_kick.ty": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.025494825,
+          "value": -0.024672154
+        },
+        {
+          "time": 0.07296482,
+          "value": 0.004531703
+        },
+        {
+          "time": 0.118054695,
+          "value": -0.0020376388
+        },
+        {
+          "time": 0.16841725,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "roll_kick.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.006829098,
+          "value": 0.35198438
+        },
+        {
+          "time": 0.020339902,
+          "value": 0.46593475
+        },
+        {
+          "time": 0.048603613,
+          "value": -0.118636854
+        },
+        {
+          "time": 0.07637904,
+          "value": 0.12370671
+        },
+        {
+          "time": 0.15999638,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "roll_kick.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.008314761,
+          "value": 0.22778888
+        },
+        {
+          "time": 0.028831974,
+          "value": -0.13036764
+        },
+        {
+          "time": 0.06008127,
+          "value": 0.15783644
+        },
+        {
+          "time": 0.09480271,
+          "value": -0.07720378
+        },
+        {
+          "time": 0.16841725,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "up_lift.ty": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.06386533,
+          "value": -0.0012911698
+        },
+        {
+          "time": 0.29080704,
+          "value": 0.009080211
+        },
+        {
+          "time": 0.571357,
+          "value": -0.002046476
+        },
+        {
+          "time": 0.9310911,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "shake.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.009435073,
+          "value": 0.26317486
+        },
+        {
+          "time": 0.047614977,
+          "value": -0.14927064
+        },
+        {
+          "time": 0.09248245,
+          "value": 0.14514899
+        },
+        {
+          "time": 0.17708093,
+          "value": -0.014137076
+        },
+        {
+          "time": 0.21000616,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "shake.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.008786484,
+          "value": -0.2555866
+        },
+        {
+          "time": 0.048539218,
+          "value": 0.1955963
+        },
+        {
+          "time": 0.093028605,
+          "value": -0.08595611
+        },
+        {
+          "time": 0.1772838,
+          "value": 0.011687874
+        },
+        {
+          "time": 0.21070601,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    }
+  },
+  "camera": {
+    "view_rand_slow.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.03434012,
+          "value": 0.1408119
+        },
+        {
+          "time": 0.10780635,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "view_rand_slow.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.034278624,
+          "value": 0.15692894
+        },
+        {
+          "time": 0.10795693,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "view_rand_fast.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.008833169,
+          "value": 0.23939931
+        },
+        {
+          "time": 0.081846796,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.5,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "view_rand_fast.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.008895145,
+          "value": 0.24430983
+        },
+        {
+          "time": 0.082429506,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.5,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "view_up.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.018,
+          "value": 0.3
+        },
+        {
+          "time": 0.056455415,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "cam_shake.tz": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.028668324,
+          "value": -0.02410989
+        },
+        {
+          "time": 0.17703125,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 5.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "cam_shake.rx": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.0234576,
+          "value": -0.2148938
+        },
+        {
+          "time": 0.08257264,
+          "value": 0.14137757
+        },
+        {
+          "time": 0.1492902,
+          "value": -0.053723402
+        },
+        {
+          "time": 0.2992578,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "cam_shake.ry": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.022280598,
+          "value": 0.47911018
+        },
+        {
+          "time": 0.057002217,
+          "value": -0.19649634
+        },
+        {
+          "time": 0.09224608,
+          "value": 0.27833694
+        },
+        {
+          "time": 0.15082078,
+          "value": -0.11004099
+        },
+        {
+          "time": 0.30019128,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.0,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    },
+    "cam_shake.rz": {
+      "nodes": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.04128123,
+          "value": 0.6445461
+        },
+        {
+          "time": 0.09863903,
+          "value": -0.29332694
+        },
+        {
+          "time": 0.18402557,
+          "value": 0.2424035
+        },
+        {
+          "time": 0.27459177,
+          "value": -0.08615196
+        },
+        {
+          "time": 0.43058845,
+          "value": 0.0
+        }
+      ],
+      "interpolation": "SMOOTH",
+      "decay": 0.8,
+      "mapping": "NATIVE",
+      "activeEnd": 0.1,
+      "activeIntervals": 1.0,
+      "recoveryIntervals": 1.0,
+      "ballisticGain": 0.0
+    }
+  },
+  "params": {},
+  "data": {
+    "X1HZ": 4.0,
+    "Y1HZ": 4.0,
+    "X2HZ": 6.0,
+    "Y2HZ": 6.0,
+    "randHeatInc": 0.08,
+    "randHeatDec": 0.15
+  }
+}

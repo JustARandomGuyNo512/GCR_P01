@@ -17,6 +17,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.sheridan.gcr.Client;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.alias.CompoundVariable;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
 import com.sheridan.gcr.client.recoil.GPAF.curve.CurveAxis;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
@@ -38,13 +39,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.*;
 import static com.sheridan.gcr.client.recoil.GPAF.RecoilPlan.MAX_NODE_SLOPE;
@@ -54,6 +60,7 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilText.text;
 @OnlyIn(Dist.CLIENT)
 final class RecoilEditorScreen extends Screen {
     private enum EditMode { GUN, CAMERA }
+    private enum ScaleAxis { X, Y, XY }
     private enum Panel { Node, Curve, Coefficients, Pivot, LocalAliases, GlobalAliases }
     private static final int MAX_STEPS = 32;
     private static final Axis[] AXES = Axis.values();
@@ -70,6 +77,7 @@ final class RecoilEditorScreen extends Screen {
     private RecoilDefinition savedDefinition;
     private JsonObject savedVariablePool;
     private AliasScope globalAliases;
+    private List<CompoundVariable> compoundVariables;
     private boolean finalized;
     private String activePreset;
     private final ArrayDeque<EditState> undoHistory = new ArrayDeque<>();
@@ -87,6 +95,7 @@ final class RecoilEditorScreen extends Screen {
     private Selector<Axis> axisSelector;
     private final Toggle[] visibilityToggles = new Toggle[AXES.length];
     private EditMode editMode = EditMode.GUN;
+    private ScaleAxis scaleAxis = ScaleAxis.Y;
     private Panel panel = Panel.Node;
     private int pivotIndex = -1;
     private int nodeIndex;
@@ -117,6 +126,7 @@ final class RecoilEditorScreen extends Screen {
         plan.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
         pivotIndex = pivots.isEmpty() ? -1 : 0;
         globalAliases = plan.definition().globalAliases();
+        compoundVariables = new ArrayList<>(plan.definition().compoundVariables());
         finalized = plan.definition().finalized();
         String loadedPreset = plan.definition().activePreset();
         activePreset = finalized && RecoilPlanFiles.hasPreset(projectName, loadedPreset) ? loadedPreset : null;
@@ -200,8 +210,8 @@ final class RecoilEditorScreen extends Screen {
         }
         actions.addChildren(button(text("Test", "测试"), this::startTest),
                 button(text("Apply", "应用"), this::applyToWeapon),
-                button(text("Restore old recoil", "恢复旧版"), this::restorePrevious),
                 button(text("Variables", "变量池"), this::openVariables),
+                button(text("Compound vars", "复合变量"), this::openCompoundVariables),
                 button(optionLabel(Panel.GlobalAliases), () -> selectPanel(Panel.GlobalAliases)),
                 finalizeButton);
         if (finalized) {
@@ -288,6 +298,17 @@ final class RecoilEditorScreen extends Screen {
         finishDrag();
         EditState before = snapshot();
         minecraft.setScreen(new RecoilVariablesScreen(this, finalized, () -> remember(before, null)));
+    }
+
+    private void openCompoundVariables() {
+        finishDrag();
+        EditState before = snapshot();
+        minecraft.setScreen(new RecoilCompoundVariablesScreen(this, finalized, globalAliases, compoundVariables,
+                (updatedGlobals, updatedCompounds) -> {
+                    globalAliases = updatedGlobals;
+                    compoundVariables = new ArrayList<>(updatedCompounds);
+                    remember(before, null);
+                }));
     }
 
     private void confirmFinalize() {
@@ -460,17 +481,23 @@ final class RecoilEditorScreen extends Screen {
         undoButton.style(s -> s.tooltips(Component.literal("Ctrl+Z")));
         var factor = new TextField().setNumbersOnlyFloat(-Float.MAX_VALUE, Float.MAX_VALUE).setText("1", false);
         factor.layout(l -> l.width(44).height(17));
-        factor.style(s -> s.tooltips(Component.literal(text("Y multiplier", "Y 值倍数"))));
+        factor.style(s -> s.tooltips(Component.literal(text("Scale multiplier", "倍化倍数"))));
+        var scaleAxisSelector = option(ScaleAxis.values(), scaleAxis, value -> scaleAxis = value)
+                .selectorStyle(style -> style.maxItemCount(ScaleAxis.values().length));
+        scaleAxisSelector.layout(l -> l.width(38).height(17));
+        scaleAxisSelector.style(s -> s.tooltips(Component.literal(text(
+                "Scale axis: x (stretch time from left endpoint), y (scale value), xy (uniform shape scale)",
+                "倍化轴：x（沿 X 轴以左端点不动倍化）、y（沿 Y 轴倍化）、xy（保持形状等比放大）"))));
         var selectAll = button(text("Select all", "全选"), this::selectAllNodes);
         selectAll.style(s -> s.tooltips(Component.literal(text(
                 "Ctrl-drag selects on this axis. Ctrl+B-drag selects across visible axes.",
                 "按住 Ctrl 拖动可框选当前轴。按住 Ctrl+B 拖动可框选所有可见轴。"))));
         return row().layout(l -> l.flexWrap(FlexWrap.WRAP)).addChildren(
-                button(text("Flip", "翻转"), () -> scaleCurve(-1f)), selectAll, factor,
+                button(text("Flip", "翻转"), () -> scaleCurve(-1f, ScaleAxis.Y)), selectAll, factor, scaleAxisSelector,
                 button(text("Scale", "倍化"), () -> {
                     String input = factor.getRawText();
                     if (isFiniteNumber(input)) {
-                        scaleCurve(Float.parseFloat(input));
+                        scaleCurve(Float.parseFloat(input), scaleAxis);
                     } else {
                         setStatus(text("Enter a finite multiplier", "请输入有效倍数"));
                     }
@@ -493,9 +520,11 @@ final class RecoilEditorScreen extends Screen {
             return;
         }
         if (panel == Panel.GlobalAliases) {
+            Set<String> compoundNames = compoundVariables.stream().map(CompoundVariable::name).collect(Collectors.toSet());
             inspector.addChild(new RecoilAliasEditor(true, finalized, globalAliases, globalAliases,
                     RecoilVariableProviders.registry(),
-                    aliases -> globalAliases = aliases));
+                    aliases -> globalAliases = aliases,
+                    () -> compoundNames, compoundVariables, true));
             return;
         }
         if (curves().isEmpty()) {
@@ -504,9 +533,11 @@ final class RecoilEditorScreen extends Screen {
         }
         CurveDraft curve = draft();
         if (panel == Panel.LocalAliases) {
+            Set<String> compoundNames = compoundVariables.stream().map(CompoundVariable::name).collect(Collectors.toSet());
             inspector.addChild(new RecoilAliasEditor(false, finalized, curve.aliases(), globalAliases,
                     RecoilVariableProviders.registry(),
-                    aliases -> curve.aliases = aliases));
+                    aliases -> curve.aliases = aliases,
+                    () -> compoundNames, List.of(), false));
             return;
         }
         AxisDraft track = curve.axis(axis);
@@ -625,7 +656,7 @@ final class RecoilEditorScreen extends Screen {
             }
             case Coefficients -> {
                 var registry = RecoilVariableProviders.registry();
-                var aliases = new AliasResolver(registry, curve.aliases(), globalAliases);
+                var aliases = new AliasResolver(registry, curve.aliases(), globalAliases, compoundVariables);
                 coefficient(text("Amplitude", "幅度系数"), track.amplitude, false, aliases,
                         source -> track.amplitude = source);
                 coefficient(text("Time scale", "倍速系数"), track.timeScale, true, aliases,
@@ -1257,27 +1288,61 @@ final class RecoilEditorScreen extends Screen {
         return true;
     }
 
-    private void scaleCurve(float multiplier) {
+    private void scaleCurve(float multiplier, ScaleAxis mode) {
         if (!hasCurve()) {
             return;
         }
+        boolean scaleX = mode == ScaleAxis.X || mode == ScaleAxis.XY;
+        boolean scaleY = mode == ScaleAxis.Y || mode == ScaleAxis.XY;
+        if (scaleX && !(multiplier > 0f)) {
+            setStatus(text("X and XY scaling require a positive multiplier", "X 和 XY 倍化需要大于 0 的倍数"));
+            return;
+        }
         List<Node> nodes = axisNodes();
+        if (nodes.isEmpty()) {
+            return;
+        }
+        float xScale = scaleX ? multiplier : 1f;
+        float yScale = scaleY ? multiplier : 1f;
+        float slopeScale = yScale / xScale;
+        float originTime = nodes.getFirst().time();
         var scaled = new ArrayList<Node>(nodes.size());
-        for (Node node : nodes) {
-            float value = node.value() * multiplier;
-            Float in = node.tangentIn() == null ? null : node.tangentIn() * multiplier;
-            Float out = node.tangentOut() == null ? null : node.tangentOut() * multiplier;
-            if (Math.abs(value) > MAX_NODE_VALUE || Math.abs(tangent(in)) > MAX_NODE_SLOPE
-                    || Math.abs(tangent(out)) > MAX_NODE_SLOPE) {
+        float previousTime = -1f;
+        for (int i = 0; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            float time = !scaleX || i == 0 ? node.time() : originTime + (node.time() - originTime) * xScale;
+            if (!Float.isFinite(time) || time < 0f || time > RecoilPlan.MAX_TIME) {
+                setStatus(text("Multiplier exceeds the curve time range", "倍化后的节点时间超出允许范围"));
+                return;
+            }
+            if (i > 0 && time - previousTime < RecoilPlan.MIN_NODE_SPACING) {
+                setStatus(text("Multiplier makes nodes too close together", "倍化后的节点间距过小"));
+                return;
+            }
+            float value = scaleY ? node.value() * yScale : node.value();
+            Float in = scaleTangent(node.tangentIn(), slopeScale);
+            Float out = scaleTangent(node.tangentOut(), slopeScale);
+            if (!Float.isFinite(value) || Math.abs(value) > MAX_NODE_VALUE
+                    || !Float.isFinite(tangent(in)) || Math.abs(tangent(in)) > MAX_NODE_SLOPE
+                    || !Float.isFinite(tangent(out)) || Math.abs(tangent(out)) > MAX_NODE_SLOPE) {
                 setStatus(text("Multiplier exceeds the node value or tangent limit", "倍化后的节点值或切线超出允许范围"));
                 return;
             }
-            scaled.add(new Node(node.time(), value == 0f ? 0f : value, node.interpolation(), in, out));
+            scaled.add(new Node(time == 0f ? 0f : time, value == 0f ? 0f : value, node.interpolation(), in, out));
+            previousTime = time;
         }
         nodes.clear();
         nodes.addAll(scaled);
         graph.fit();
         rebuildInspector();
+    }
+
+    private static Float scaleTangent(Float tangent, float slopeScale) {
+        if (tangent == null) {
+            return null;
+        }
+        float scaled = tangent * slopeScale;
+        return scaled == 0f ? 0f : scaled;
     }
 
     private void addNode() {
@@ -1480,6 +1545,7 @@ final class RecoilEditorScreen extends Screen {
         previous.definition().pivots().forEach(pivot -> pivots.add(new PivotDraft(pivot)));
         RecoilPlanFiles.loadVariablePool(previous.variablePool());
         globalAliases = previous.definition().globalAliases();
+        compoundVariables = new ArrayList<>(previous.definition().compoundVariables());
         editMode = previous.editMode();
         curveIndices.put(EditMode.GUN, previous.gunCurveIndex());
         curveIndices.put(EditMode.CAMERA, previous.cameraCurveIndex());
@@ -1511,7 +1577,7 @@ final class RecoilEditorScreen extends Screen {
         return new RecoilDefinition(VERSION, pivots.stream().map(PivotDraft::definition).toList(),
                 curveGroups.get(EditMode.GUN).stream().map(CurveDraft::definition).toList(),
                 curveGroups.get(EditMode.CAMERA).stream().map(CurveDraft::definition).toList(),
-                globalAliases, finalized, finalized ? activePreset : null);
+                globalAliases, List.copyOf(compoundVariables), finalized, finalized ? activePreset : null);
     }
 
     private RecoilPlan compile() {
@@ -1562,14 +1628,6 @@ final class RecoilEditorScreen extends Screen {
         return true;
     }
 
-    private void restorePrevious() {
-        if (GPAFRecoilUpdater.restorePrevious()) {
-            setStatus(text("Previous recoil restored", "已恢复旧版后坐力"));
-        } else {
-            setStatus(text("Previous recoil is active", "当前使用旧版后坐力"));
-        }
-    }
-
     private boolean save() {
         RecoilPlan plan = compile();
         if (plan == null) {
@@ -1615,7 +1673,48 @@ final class RecoilEditorScreen extends Screen {
             }
             try {
                 var compiled = NumericExpression.compile(expression, aliases);
-                double value = RecoilPlan.validateCoefficient(compiled.evaluate(alias -> aliases.get(alias.name())), timeScale);
+                var registry = aliases.registry();
+                var valueCache = new HashMap<String, Double>();
+                var compoundCache = new HashMap<String, Double>();
+                var compoundOrders = new LinkedHashMap<String, Integer>();
+                var compoundsByName = new LinkedHashMap<String, CompoundVariable>();
+                for (CompoundVariable item : compoundVariables) {
+                    compoundOrders.putIfAbsent(item.name(), item.order());
+                    compoundsByName.putIfAbsent(item.name(), item);
+                }
+                ToDoubleFunction<NumericExpression.Reference> evalRef = new ToDoubleFunction<>() {
+                    @Override
+                    public double applyAsDouble(NumericExpression.Reference ref) {
+                        return switch (ref) {
+                            case NumericExpression.Reference.Variable v -> {
+                                String key = v.namespace() + "." + v.variableName();
+                                Double cached = valueCache.get(key);
+                                if (cached != null) {
+                                    yield cached;
+                                }
+                                double computed = registry.get(v.namespace(), v.variableName());
+                                valueCache.put(key, computed);
+                                yield computed;
+                            }
+                            case NumericExpression.Reference.Compound c -> {
+                                Double cached = compoundCache.get(c.name());
+                                if (cached != null) {
+                                    yield cached;
+                                }
+                                CompoundVariable cv = compoundsByName.get(c.name());
+                                if (cv == null) {
+                                    throw new IllegalArgumentException("Unknown compound variable: " + c.name());
+                                }
+                                double computed = NumericExpression.compileCompound(
+                                                cv.expression(), registry, aliases.globalScope(), compoundOrders, cv.order())
+                                        .evaluate(this);
+                                compoundCache.put(c.name(), computed);
+                                yield computed;
+                            }
+                        };
+                    }
+                };
+                double value = RecoilPlan.validateCoefficient(compiled.evaluate(evalRef), timeScale);
                 preview.setText(text("Preview · ", "预览 · ") + value);
             } catch (RuntimeException e) {
                 preview.setText(Component.literal(text("Expression · ", "表达式 · ") + e.getMessage()).withColor(0xFFAAAA));
@@ -1680,6 +1779,9 @@ final class RecoilEditorScreen extends Screen {
         return switch ((Object) value) {
             case EditMode.GUN -> text("Gun", "枪械");
             case EditMode.CAMERA -> text("Camera", "镜头");
+            case ScaleAxis.X -> "x";
+            case ScaleAxis.Y -> "y";
+            case ScaleAxis.XY -> "xy";
             case CameraTarget.VIEW_SPEED -> text("View - Speed", "视角-速度");
             case CameraTarget.VIEW_TRANSFORM -> text("View - Transform", "视角-变换");
             case CameraTarget.CAMERA_TRANSFORM -> text("Camera transform", "镜头变换");

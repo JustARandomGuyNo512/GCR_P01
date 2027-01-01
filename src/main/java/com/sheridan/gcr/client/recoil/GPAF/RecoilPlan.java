@@ -2,14 +2,19 @@ package com.sheridan.gcr.client.recoil.GPAF;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasResolver;
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.alias.CompoundVariable;
 import com.sheridan.gcr.client.recoil.GPAF.curve.Curve;
 import com.sheridan.gcr.client.recoil.GPAF.expression.NumericExpression;
 import com.sheridan.gcr.client.recoil.GPAF.variables.VariableRegistry;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 
@@ -32,6 +37,7 @@ public final class RecoilPlan {
 
     private final RecoilDefinition definition;
     private final VariableRegistry variables;
+    private final Map<String, NumericExpression> compoundExpressions;
     private final List<Channel> channels;
     private final int gunChannelCount;
     private final List<Group> groups;
@@ -39,11 +45,13 @@ public final class RecoilPlan {
     private final List<Integer> cameraTransformChannels;
     private final List<Group> cameraGroups;
 
-    private RecoilPlan(RecoilDefinition definition, VariableRegistry variables, List<Channel> channels,
+    private RecoilPlan(RecoilDefinition definition, VariableRegistry variables,
+                       Map<String, NumericExpression> compoundExpressions, List<Channel> channels,
                        int gunChannelCount, List<Group> groups, List<Integer> cameraSpeedChannels,
                        List<Integer> cameraTransformChannels, List<Group> cameraGroups) {
         this.definition = definition;
         this.variables = variables;
+        this.compoundExpressions = Collections.unmodifiableMap(new LinkedHashMap<>(compoundExpressions));
         this.channels = List.copyOf(channels);
         this.gunChannelCount = gunChannelCount;
         this.groups = List.copyOf(groups);
@@ -84,6 +92,18 @@ public final class RecoilPlan {
         return variables;
     }
 
+    public Map<String, NumericExpression> compoundExpressions() {
+        return compoundExpressions;
+    }
+
+    public NumericExpression compoundExpression(String name) {
+        NumericExpression expr = compoundExpressions.get(name);
+        if (expr == null) {
+            throw new IllegalArgumentException("Unknown compound variable: " + name);
+        }
+        return expr;
+    }
+
     double value(String namespace, String name) {
         return variables.get(namespace, name);
     }
@@ -113,6 +133,34 @@ public final class RecoilPlan {
                 throw new ValidationException("Duplicate pivot ID · " + pivot.id(), "枢轴标识重复 · " + pivot.id());
             }
         }
+        var compoundOrders = new LinkedHashMap<String, Integer>();
+        var sortedCompounds = new ArrayList<CompoundVariable>(definition.compoundVariables().size());
+        for (CompoundVariable compound : definition.compoundVariables()) {
+            if (compound == null || !CompoundVariable.isValidIdentifier(compound.name())) {
+                throw new ValidationException("Invalid compound variable alias", "复合变量别名无效");
+            }
+            if (compoundOrders.putIfAbsent(compound.name(), compound.order()) != null) {
+                throw new ValidationException("Duplicate compound variable · " + compound.name(),
+                        "复合变量别名重复 · " + compound.name());
+            }
+            if (definition.globalAliases().find(compound.name()) != null) {
+                throw new ValidationException("Compound variable conflicts with global alias · " + compound.name(),
+                        "复合变量与全局别名重名 · " + compound.name());
+            }
+            sortedCompounds.add(compound);
+        }
+        sortedCompounds.sort(Comparator.comparingInt(CompoundVariable::order));
+        var compoundExpressions = new LinkedHashMap<String, NumericExpression>();
+        for (CompoundVariable compound : sortedCompounds) {
+            try {
+                compoundExpressions.put(compound.name(), NumericExpression.compileCompound(
+                        compound.expression(), variables, definition.globalAliases(),
+                        compoundOrders, compound.order()));
+            } catch (IllegalArgumentException | ArithmeticException e) {
+                throw new ValidationException("Compound variable " + compound.name() + " · " + e.getMessage(),
+                        "复合变量 " + compound.name() + " · " + e.getMessage());
+            }
+        }
         var ids = new HashSet<String>();
         var channels = new ArrayList<Channel>();
         var byOrder = new TreeMap<Integer, List<Group>>();
@@ -121,7 +169,8 @@ public final class RecoilPlan {
             if (!ids.add(curve.id())) {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
-            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases());
+            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases(),
+                    definition.compoundVariables());
             for (Axis axis : Axis.values()) {
                 AxisCurve track = curve.axis(axis);
                 validateAxis(curve, axis, track);
@@ -159,7 +208,8 @@ public final class RecoilPlan {
                 throw invalid(curve, "duplicate curve ID", "曲线标识重复");
             }
             CameraTarget target = curve.cameraTarget() == null ? CameraTarget.VIEW_SPEED : curve.cameraTarget();
-            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases());
+            var aliases = new AliasResolver(variables, curve.aliases(), definition.globalAliases(),
+                    definition.compoundVariables());
             for (Axis axis : Axis.values()) {
                 if (!target.allows(axis)) {
                     continue;
@@ -188,7 +238,7 @@ public final class RecoilPlan {
                 }
             }
         }
-        return new RecoilPlan(definition, variables, channels, gunChannelCount,
+        return new RecoilPlan(definition, variables, compoundExpressions, channels, gunChannelCount,
                 freezeGroups(byOrder), cameraSpeedChannels, cameraTransformChannels, freezeGroups(cameraByOrder));
     }
 

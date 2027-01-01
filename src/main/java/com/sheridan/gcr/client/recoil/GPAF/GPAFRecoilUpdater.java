@@ -26,7 +26,6 @@ import static com.sheridan.gcr.client.recoil.GPAF.RecoilDefinition.Vec;
 @OnlyIn(Dist.CLIENT)
 final class GPAFRecoilUpdater implements IRecoilUpdater {
     private final RecoilInstance empty;
-    private final IRecoilUpdater previous;
     private final RecoilInstance.Sample renderSample = new RecoilInstance.Sample();
     private final Quaternionf renderRotation = new Quaternionf();
     private final ThreadLocal<KickRead> kickRead = ThreadLocal.withInitial(KickRead::new);
@@ -57,31 +56,16 @@ final class GPAFRecoilUpdater implements IRecoilUpdater {
         boolean pendingYaw;
     }
 
-    private GPAFRecoilUpdater(RecoilPlan plan, IRecoilUpdater previous) {
+    private GPAFRecoilUpdater(RecoilPlan plan) {
         this.empty = new RecoilInstance(plan);
-        this.previous = previous;
     }
 
     static GPAFRecoilUpdater install(RecoilPlan plan) {
-        RecoilHandler handler = RecoilHandler.INSTANCE;
-        IRecoilUpdater current = handler.getRecoilUpdater();
-        IRecoilUpdater previous = current instanceof GPAFRecoilUpdater gpaf ? gpaf.previous : current;
-        var updater = new GPAFRecoilUpdater(plan, previous);
+        var updater = new GPAFRecoilUpdater(plan);
         RecoilVariableProviders.applyDataConfig(plan.variables());
-        handler.setRecoilUpdater(updater);
+        RecoilHandler.INSTANCE.setRecoilUpdater(updater);
         GPAFRecoilCameraHandler.install(updater);
         return updater;
-    }
-
-    static boolean restorePrevious() {
-        RecoilHandler handler = RecoilHandler.INSTANCE;
-        boolean restored = false;
-        if (handler.getRecoilUpdater() instanceof GPAFRecoilUpdater gpaf) {
-            handler.setRecoilUpdater(gpaf.previous);
-            RecoilVariableProviders.resetDataConfig();
-            restored = true;
-        }
-        return GPAFRecoilCameraHandler.restorePrevious() || restored;
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.sheridan.gcr.client.recoil.GPAF;
 
 import com.sheridan.gcr.client.recoil.GPAF.alias.AliasScope;
+import com.sheridan.gcr.client.recoil.GPAF.alias.CompoundVariable;
 import com.sheridan.gcr.client.recoil.GPAF.curve.CurveAxis;
 
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Locale;
 
 public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
                                List<Curve> cameraCurves, AliasScope globalAliases,
+                               List<CompoundVariable> compoundVariables,
                                boolean finalized, String activePreset) {
     public static final int VERSION = 6;
     public static final Pivot ORIGIN = new Pivot("origin", "", PivotType.MODEL, Vec.ZERO, null);
@@ -20,25 +22,31 @@ public record RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curv
                 .map(curve -> curve.cameraTarget() == null ? curve.withCameraTarget(CameraTarget.VIEW_SPEED) : curve)
                 .toList();
         globalAliases = globalAliases == null ? AliasScope.EMPTY : globalAliases;
+        compoundVariables = compoundVariables == null ? List.of() : List.copyOf(compoundVariables);
         activePreset = !finalized || activePreset == null || activePreset.isBlank() ? null : activePreset;
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
+                            List<Curve> cameraCurves, AliasScope globalAliases, boolean finalized, String activePreset) {
+        this(version, pivots, curves, cameraCurves, globalAliases, List.of(), finalized, activePreset);
+    }
+
+    public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
                             List<Curve> cameraCurves, AliasScope globalAliases, boolean finalized) {
-        this(version, pivots, curves, cameraCurves, globalAliases, finalized, null);
+        this(version, pivots, curves, cameraCurves, globalAliases, List.of(), finalized, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves,
                             List<Curve> cameraCurves, AliasScope globalAliases) {
-        this(version, pivots, curves, cameraCurves, globalAliases, false, null);
+        this(version, pivots, curves, cameraCurves, globalAliases, List.of(), false, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves, AliasScope globalAliases) {
-        this(version, pivots, curves, List.of(), globalAliases, false, null);
+        this(version, pivots, curves, List.of(), globalAliases, List.of(), false, null);
     }
 
     public RecoilDefinition(int version, List<Pivot> pivots, List<Curve> curves) {
-        this(version, pivots, curves, List.of(), AliasScope.EMPTY, false, null);
+        this(version, pivots, curves, List.of(), AliasScope.EMPTY, List.of(), false, null);
     }
 
     public enum Target { ROTATION, TRANSLATION }
