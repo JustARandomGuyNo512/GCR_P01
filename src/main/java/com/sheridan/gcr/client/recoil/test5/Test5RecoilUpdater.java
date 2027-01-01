@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider;
+
 @OnlyIn(Dist.CLIENT)
 public class Test5RecoilUpdater implements IRecoilUpdater {
     private final IRecoilUpdater previous;
@@ -117,17 +119,17 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
         ExportedRecoilData data = this.data;
 
         double ads = com.sheridan.gcr.Client.getAimingProgress();
-        double rand1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand1.value;
-        double rand3 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand3.value;
-        double noisex2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX2.value;
-        double noisey2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY2.value;
-        double noisey1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandY1.value;
-        double noisex1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.noiseRandX1.value;
-        double rpm = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.rpmRatio();
-        double r_heat1 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.recoilRandHeat.value;
+        double rand1 = GCRVariableProvider.INSTANCE.shotRand1.value;
+        double rand3 = GCRVariableProvider.INSTANCE.shotRand3.value;
+        double noisex2 = GCRVariableProvider.INSTANCE.noiseRandX2.value;
+        double noisey2 = GCRVariableProvider.INSTANCE.noiseRandY2.value;
+        double noisey1 = GCRVariableProvider.INSTANCE.noiseRandY1.value;
+        double noisex1 = GCRVariableProvider.INSTANCE.noiseRandX1.value;
+        double rpm = GCRVariableProvider.rpmRatio();
+        double r_heat1 = GCRVariableProvider.INSTANCE.recoilRandHeat.value;
         double pitch1 = data.get("recoil_rand_pitch1");
         double yaw1 = data.get("recoil_rand_yaw1");
-        double rand2 = com.sheridan.gcr.client.recoil.GPAF.variables.impl.GCRVariableProvider.INSTANCE.shotRand2.value;
+        double rand2 = GCRVariableProvider.INSTANCE.shotRand2.value;
 
         ty1.dispatch(events, ty1.createEvent(now, interval, 1, 1 - ads));
         tz2.dispatch(events, tz2.createEvent(now, interval, 1 * (1 - ads * 0.5), (0.9 + rand1 * 0.1 + rand3 * 0.1) * (1 - ads * 0.7)));
@@ -280,7 +282,7 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
 
     @Override
     public float getGunKickPitch() {
-        long now = System.nanoTime();
+        long now = System.nanoTime() - 16_000_000;
         float total = 0f;
         if (rx3.getBallisticGain() != 0f) {
             total += -rx3.calc(now, events) * rx3.getBallisticGain();
@@ -302,7 +304,7 @@ public class Test5RecoilUpdater implements IRecoilUpdater {
 
     @Override
     public float getGunKickYaw() {
-        long now = System.nanoTime();
+        long now = System.nanoTime() - 16_000_000;
         float total = 0f;
         if (ry4.getBallisticGain() != 0f) {
             total += -ry4.calc(now, events) * ry4.getBallisticGain();

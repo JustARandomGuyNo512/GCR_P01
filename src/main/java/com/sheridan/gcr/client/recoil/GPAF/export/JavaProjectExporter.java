@@ -722,7 +722,7 @@ public final class JavaProjectExporter {
             sb.append("    }\n\n");
             return;
         }
-        sb.append("        long now = System.nanoTime();\n");
+        sb.append("        long now = System.nanoTime() - 16_000_000;\n");
         sb.append("        float total = 0f;\n");
         for (AxisBinding axis : axes) {
             String f = axis.fieldName();

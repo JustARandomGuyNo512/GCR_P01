@@ -171,7 +171,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "(0.9 + \nrand1*0.1 + \nrand3*0.1) * \n(1 - ads*0.7)",
+          "amplitude": "(0.9 + \nrand1*0.1 + \nrand3*0.1) * \n(1 - ads*\n(0.6 + 0.2 * is_scope))",
           "timeScale": "1*(1-ads*0.5)"
         }
       },
@@ -452,7 +452,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "(0.9 + rand1*0.2) *\n(r_heat1 * 0.3 + 0.7)\n* (1 - ads * 0.95)",
+          "amplitude": "(0.9 + rand1*0.2) *\n(r_heat1 * 0.3 + 0.7)\n* (1 - ads)",
           "timeScale": "1"
         }
       },
@@ -662,7 +662,7 @@
         },
         "ballisticGain": 0.0,
         "coefficients": {
-          "amplitude": "1 - ads*0.7",
+          "amplitude": "1 - ads*\n(0.4 + 0.3 * is_scope)",
           "timeScale": "sqrt(rpm)*\n(1.5 - r_heat1*0.5)"
         }
       },
@@ -1045,7 +1045,7 @@
         "ballisticGain": 0.0,
         "coefficients": {
           "amplitude": "(0.8 + (rand1*0.2 +\nrand2 * 0.2)) *\n(1-ads*0.85)",
-          "timeScale": "1-ads*0.5"
+          "timeScale": "1-ads*0.4"
         }
       }
     },
@@ -2006,7 +2006,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisex1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads*0.9)\n* pitch1",
+          "amplitude": "noisex1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n* pitch1",
           "timeScale": "1"
         }
       },
@@ -2055,7 +2055,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads*0.9)\n* yaw1",
+          "amplitude": "noisey1 * 1.5 *\n(r_heat1 * 0.5 + 0.5)\n* (1-ads)\n* yaw1",
           "timeScale": "1"
         }
       },
@@ -2268,7 +2268,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisex2*2 *\n(1-ads*0.9)",
+          "amplitude": "noisex2*2 *\n(1-ads)",
           "timeScale": "1"
         }
       },
@@ -2313,7 +2313,7 @@
         },
         "ballisticGain": 1.0,
         "coefficients": {
-          "amplitude": "noisey2*2 * \n(1-ads*0.9)",
+          "amplitude": "noisey2*2 * \n(1-ads)",
           "timeScale": "1"
         }
       },
@@ -3752,10 +3752,34 @@
       "name": "pitch1",
       "namespace": "PARAM",
       "variableName": "recoil_rand_pitch1"
+    },
+    {
+      "name": "is_scope",
+      "namespace": "GCR",
+      "variableName": "isUsingScope"
+    },
+    {
+      "name": "stable",
+      "namespace": "GCR",
+      "variableName": "stability"
+    },
+    {
+      "name": "control",
+      "namespace": "GCR",
+      "variableName": "recoilControl"
+    },
+    {
+      "name": "recoil",
+      "namespace": "GCR",
+      "variableName": "impulse"
+    },
+    {
+      "name": "dynamic",
+      "namespace": "GCR",
+      "variableName": "playerDynamicFactor"
     }
   ],
-  "finalized": true,
-  "activePreset": "AKM",
+  "finalized": false,
   "variablePool": {
     "inline": [],
     "params": [
@@ -3770,6 +3794,22 @@
       {
         "definition": {
           "name": "recoil_rand_pitch1",
+          "description": "",
+          "defaultValue": 1.0,
+          "source": "PARAM"
+        }
+      },
+      {
+        "definition": {
+          "name": "recoil_rand_yaw2",
+          "description": "",
+          "defaultValue": 1.0,
+          "source": "PARAM"
+        }
+      },
+      {
+        "definition": {
+          "name": "recoil_rand_ptich2",
           "description": "",
           "defaultValue": 1.0,
           "source": "PARAM"

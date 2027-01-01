@@ -34,6 +34,11 @@ public final class GCRVariableProvider implements VariableProvider {
     public final VariableEntry adsProgress;
     public final VariableEntry rpmRatio;
     public final VariableEntry shootCount;
+    public final VariableEntry stability;
+    public final VariableEntry recoilControl;
+    public final VariableEntry impulse;
+    public final VariableEntry playerDynamicFactor;
+    public final VariableEntry isUsingScope;
     public final VariableEntry shotRand1;
     public final VariableEntry shotRand2;
     public final VariableEntry shotRand3;
@@ -60,6 +65,17 @@ public final class GCRVariableProvider implements VariableProvider {
                 GCRVariableProvider.class.getName() + ".rpmRatio()");
         shootCount = add("shootCount", "Number of consecutive shots fired.", 0.0, 0.0, null,
                 "com.sheridan.gcr.Client.WEAPON_STATUS.fireCount");
+        stability = add("stability", "Current weapon stability.", 0.0, 0.0, null,
+                "com.sheridan.gcr.Client.WEAPON_STATUS.getStability()");
+        recoilControl = add("recoilControl", "Current weapon recoil control.", 0.0, 0.0, null,
+                "com.sheridan.gcr.Client.WEAPON_STATUS.getRecoilControl()");
+        impulse = add("impulse", "Current weapon impulse ratio.", 0.0, 0.0, null,
+                "com.sheridan.gcr.Client.WEAPON_STATUS.getImpulse()");
+        playerDynamicFactor = add("playerDynamicFactor",
+                "Dynamic factor based on player movement, crouching, sprinting, and jumping.", 1.0, 0.0, null,
+                "com.sheridan.gcr.Client.WEAPON_STATUS.getPlayerDynamicFactor()");
+        isUsingScope = add("isUsingScope", "Whether the active sight is a scope (1 when true, 0 when false).",
+                0.0, 0.0, 1.0, GCRVariableProvider.class.getName() + ".isUsingScope()");
 
         shotRand1 = add("shotRand1", "Uniform random value sampled once per shot.", 0.0, 0.0, 1.0,
                 SELF + "shotRand1.value");
@@ -97,6 +113,10 @@ public final class GCRVariableProvider implements VariableProvider {
         return Client.WEAPON_STATUS.getFireIntervalNanos() / 100_000_000.0;
     }
 
+    public static double isUsingScope() {
+        return Client.WEAPON_STATUS.isUsingScope() ? 1.0 : 0.0;
+    }
+
     @Override
     public String namespace() {
         return NAMESPACE;
@@ -117,6 +137,21 @@ public final class GCRVariableProvider implements VariableProvider {
         }
         if ("shootCount".equals(name)) {
             return Client.WEAPON_STATUS.fireCount;
+        }
+        if ("stability".equals(name)) {
+            return Client.WEAPON_STATUS.getStability();
+        }
+        if ("recoilControl".equals(name)) {
+            return Client.WEAPON_STATUS.getRecoilControl();
+        }
+        if ("impulse".equals(name)) {
+            return Client.WEAPON_STATUS.getImpulse();
+        }
+        if ("playerDynamicFactor".equals(name)) {
+            return Client.WEAPON_STATUS.getPlayerDynamicFactor();
+        }
+        if ("isUsingScope".equals(name)) {
+            return isUsingScope();
         }
         VariableEntry entry = vars.get(name);
         if (entry == null) {
